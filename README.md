@@ -13,8 +13,11 @@
   <a href="https://github.com/panduthegang/LeafPDF/actions/workflows/build-apk.yml">
     <img src="https://github.com/panduthegang/LeafPDF/actions/workflows/build-apk.yml/badge.svg" alt="Build Android APK" />
   </a>
+  <a href="https://panduthegang.github.io/LeafPDF/">
+    <img src="https://img.shields.io/badge/Website-Download%20APK-1B5E3A" alt="Download Website" />
+  </a>
   <a href="https://github.com/panduthegang/LeafPDF/releases">
-    <img src="https://img.shields.io/github/v/release/panduthegang/LeafPDF?color=1B3C2B&label=Download%20APK" alt="Download APK" />
+    <img src="https://img.shields.io/github/v/release/panduthegang/LeafPDF?color=1B3C2B&label=Latest%20Release" alt="Download APK" />
   </a>
   <img src="https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-6C727A" alt="Min SDK 24" />
   <img src="https://img.shields.io/badge/Offline-100%25%20On--Device-2E7D52" alt="100% Offline" />
@@ -90,8 +93,8 @@ LeafPDF follows a warm **Sage-Mint Editorial** Material 3 design system:
 ## Getting Started
 
 ### Option 1: Download Pre-built APK
-1. Go to the **[Releases](https://github.com/panduthegang/LeafPDF/releases)** page of this repository.
-2. Download the latest `LeafPDF-v1.0.x.apk`.
+1. Visit the **[LeafPDF Download Website](https://panduthegang.github.io/LeafPDF/)** (or go to **[Releases](https://github.com/panduthegang/LeafPDF/releases)**).
+2. Tap **Download Latest APK** to get the newest `LeafPDF-v1.0.x.apk` automatically.
 3. Install it on any Android 7.0+ (API 24+) device.
 
 ### Option 2: Build Locally from Source
@@ -132,7 +135,8 @@ LeafPDF/
 ├── .github/workflows/
 │   └── build-apk.yml                # GitHub Actions CI to build & release debug APK
 ├── docs/
-│   └── leafpdf_banner.jpg           # Repository showcase banner
+│   ├── index.html                   # Sage-Mint GitHub Pages download website
+│   └── leafpdf_banner.jpg           # Repository & website showcase banner
 ├── app/src/main/
 │   ├── AndroidManifest.xml          # FileProvider & zero-storage-permission manifest
 │   ├── java/com/example/
