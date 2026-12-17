@@ -62,18 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.ActiveHaloMintEnd
-import com.example.ui.theme.ActiveHaloMintStart
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.DragHandleColor
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SageCanvasBottom
-import com.example.ui.theme.SageCanvasMid
-import com.example.ui.theme.SageCanvasTop
-import com.example.ui.theme.SageGlowAccent
-import com.example.ui.theme.SoftPillSurface
-import com.example.ui.theme.SubtleBorder
+import com.example.ui.theme.LeafTheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -81,14 +70,15 @@ fun SageBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val ext = LeafTheme.colors
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 brush = Brush.verticalGradient(
-                    0.0f to SageCanvasTop,
-                    0.58f to SageCanvasMid,
-                    1.0f to SageCanvasBottom
+                    0.0f to ext.canvasTop,
+                    0.58f to ext.canvasMid,
+                    1.0f to ext.canvasBottom
                 )
             ),
         content = content
@@ -101,10 +91,12 @@ fun HeaderCircleButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = PureWhite,
-    contentColor: Color = CharcoalInk,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     visualSize: Dp = 44.dp
 ) {
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val outlineColor = MaterialTheme.colorScheme.outline
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
@@ -116,8 +108,8 @@ fun HeaderCircleButton(
             shape = CircleShape,
             color = containerColor,
             shadowElevation = 0.dp,
-            border = if (containerColor == PureWhite) {
-                BorderStroke(1.dp, SubtleBorder.copy(alpha = 0.85f))
+            border = if (containerColor == surfaceColor) {
+                BorderStroke(1.dp, outlineColor.copy(alpha = 0.85f))
             } else null,
             modifier = Modifier.size(visualSize)
         ) {
@@ -141,6 +133,12 @@ fun FloatingPillBottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val borderColor = if (LeafTheme.colors.isDark) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        surfaceColor
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -150,9 +148,9 @@ fun FloatingPillBottomBar(
     ) {
         Surface(
             shape = RoundedCornerShape(50),
-            color = PureWhite.copy(alpha = 0.94f),
-            shadowElevation = 10.dp,
-            border = BorderStroke(1.dp, PureWhite)
+            color = surfaceColor.copy(alpha = 0.94f),
+            shadowElevation = if (LeafTheme.colors.isDark) 0.dp else 10.dp,
+            border = BorderStroke(1.dp, borderColor)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -181,6 +179,7 @@ private fun FloatingPillNavButton(
     contentDescription: String,
     onClick: () -> Unit
 ) {
+    val ext = LeafTheme.colors
     val scale by animateFloatAsState(
         targetValue = if (selected) 1.0f else 0.96f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
@@ -199,12 +198,12 @@ private fun FloatingPillNavButton(
                     Modifier
                         .background(
                             brush = Brush.radialGradient(
-                                colors = listOf(ActiveHaloMintEnd, ActiveHaloMintStart),
+                                colors = listOf(ext.activeHaloEnd, ext.activeHaloStart),
                                 center = Offset(24f, 24f),
                                 radius = 75f
                             )
                         )
-                        .border(1.25.dp, SageGlowAccent, CircleShape)
+                        .border(1.25.dp, ext.sageGlowAccent, CircleShape)
                 } else Modifier
             )
             .clickable(
@@ -218,7 +217,7 @@ private fun FloatingPillNavButton(
         Icon(
             imageVector = if (selected) selectedIcon else unselectedIcon,
             contentDescription = contentDescription,
-            tint = if (selected) CharcoalInk else MutedGray,
+            tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp)
         )
     }
@@ -237,7 +236,11 @@ fun EditorialCardShell(
     val shape = RoundedCornerShape(cornerRadius)
     val border = BorderStroke(
         width = if (elevated) 1.dp else 0.85.dp,
-        color = if (elevated) SageGlowAccent.copy(alpha = 0.7f) else SubtleBorder.copy(alpha = 0.8f)
+        color = if (elevated) {
+            LeafTheme.colors.sageGlowAccent.copy(alpha = 0.7f)
+        } else {
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
+        }
     )
     val shadow = 0.dp
 
@@ -245,7 +248,7 @@ fun EditorialCardShell(
         Surface(
             onClick = onClick,
             shape = shape,
-            color = PureWhite,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = shadow,
             border = border,
             modifier = modifier.fillMaxWidth()
@@ -258,7 +261,7 @@ fun EditorialCardShell(
     } else {
         Surface(
             shape = shape,
-            color = PureWhite,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = shadow,
             border = border,
             modifier = modifier.fillMaxWidth()
@@ -279,11 +282,13 @@ fun PillChip(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null
 ) {
+    val container = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val ink = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = if (selected) CharcoalInk else PureWhite,
-        border = if (selected) null else BorderStroke(0.85.dp, SubtleBorder),
+        color = container,
+        border = if (selected) null else BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier.minimumInteractiveComponentSize()
     ) {
         Row(
@@ -295,14 +300,14 @@ fun PillChip(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (selected) PureWhite else CharcoalInk,
+                    tint = ink,
                     modifier = Modifier.size(16.dp)
                 )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) PureWhite else CharcoalInk,
+                color = ink,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -322,10 +327,10 @@ fun LeafPopupMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         shape = RoundedCornerShape(22.dp),
-        containerColor = PureWhite,
+        containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, SubtleBorder),
+        shadowElevation = if (LeafTheme.colors.isDark) 0.dp else 10.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier.widthIn(min = 216.dp)
     ) {
         Column(
@@ -343,12 +348,13 @@ fun LeafMenuItem(
     onClick: () -> Unit,
     isActive: Boolean = false,
     subtitle: String? = null,
-    tint: Color = CharcoalInk
+    tint: Color = MaterialTheme.colorScheme.onSurface
 ) {
+    val ext = LeafTheme.colors
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (isActive) ActiveHaloMintEnd.copy(alpha = 0.75f) else Color.Transparent,
+        color = if (isActive) ext.activeHaloEnd.copy(alpha = 0.75f) else Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -361,13 +367,15 @@ fun LeafMenuItem(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(if (isActive) CharcoalInk else SoftPillSurface),
+                    .background(
+                        if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isActive) PureWhite else tint,
+                    tint = if (isActive) MaterialTheme.colorScheme.onPrimary else tint,
                     modifier = Modifier.size(17.dp)
                 )
             }
@@ -382,7 +390,7 @@ fun LeafMenuItem(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                        color = MutedGray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -391,7 +399,7 @@ fun LeafMenuItem(
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = "Selected",
-                    tint = CharcoalInk,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -411,6 +419,8 @@ fun EditorialDetailBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val sheetSurface = MaterialTheme.colorScheme.surface
+    val handleColor = MaterialTheme.colorScheme.outlineVariant
 
     val smoothClose: () -> Unit = remember(sheetState, onDismiss) {
         {
@@ -424,7 +434,7 @@ fun EditorialDetailBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = null,
-        containerColor = PureWhite,
+        containerColor = sheetSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         contentWindowInsets = { WindowInsets(0) }
     ) {
@@ -432,7 +442,7 @@ fun EditorialDetailBottomSheet(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PureWhite),
+                .background(sheetSurface),
             contentPadding = PaddingValues(bottom = 22.dp)
         ) {
             if (hasHeroImage) {
@@ -466,12 +476,12 @@ fun EditorialDetailBottomSheet(
                                 contentDescription = "Close",
                                 onClick = smoothClose,
                                 containerColor = Color.Black.copy(alpha = 0.34f),
-                                contentColor = PureWhite
+                                contentColor = Color.White
                             )
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = PureWhite,
+                                color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -486,7 +496,7 @@ fun EditorialDetailBottomSheet(
                                 .fillMaxWidth()
                                 .height(28.dp)
                                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                                .background(PureWhite),
+                                .background(sheetSurface),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
@@ -494,7 +504,7 @@ fun EditorialDetailBottomSheet(
                                     .width(40.dp)
                                     .height(4.dp)
                                     .clip(CircleShape)
-                                    .background(DragHandleColor)
+                                    .background(handleColor)
                             )
                         }
                     }
@@ -517,7 +527,7 @@ fun EditorialDetailBottomSheet(
                                     .width(40.dp)
                                     .height(4.dp)
                                     .clip(CircleShape)
-                                    .background(DragHandleColor)
+                                    .background(handleColor)
                             )
                         }
                         Row(
@@ -535,7 +545,7 @@ fun EditorialDetailBottomSheet(
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.titleLarge,
-                                color = CharcoalInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier

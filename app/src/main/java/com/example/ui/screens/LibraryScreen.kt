@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,12 +23,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -49,7 +49,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -57,16 +56,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.example.data.LibraryFileItem
 import com.example.data.LibraryFilter
 import com.example.data.LibrarySort
@@ -78,15 +79,8 @@ import com.example.ui.components.LeafPopupMenu
 import com.example.ui.components.PillChip
 import com.example.ui.formatFileSize
 import com.example.ui.formatShortDate
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.CoralBadgeBg
-import com.example.ui.theme.ErrorCoral
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SkyBadgeBg
-import com.example.ui.theme.SkyBadgeInk
-import com.example.ui.theme.SoftPillSurface
-import com.example.ui.theme.SubtleBorder
+import com.example.ui.theme.LeafTheme
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -148,12 +142,12 @@ fun LibraryScreen(
                         Text(
                             text = "Library",
                             style = MaterialTheme.typography.headlineLarge,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = headerSummary,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MutedGray
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -188,27 +182,33 @@ fun LibraryScreen(
             }
 
             item(key = "search_bar", contentType = "search") {
+                val onSurface = MaterialTheme.colorScheme.onSurface
+                val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                val surface = MaterialTheme.colorScheme.surface
                 OutlinedTextField(
                     value = state.librarySearchQuery,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Search PDFs and images...", color = MutedGray) },
+                    placeholder = { Text("Search PDFs and images...", color = muted) },
                     leadingIcon = {
-                        Icon(Icons.Filled.Search, contentDescription = null, tint = MutedGray)
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = muted)
                     },
                     trailingIcon = {
                         if (state.librarySearchQuery.isNotEmpty()) {
                             IconButton(onClick = { onSearchChange("") }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = MutedGray)
+                                Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = muted)
                             }
                         }
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(50),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = PureWhite,
-                        unfocusedContainerColor = PureWhite,
-                        focusedBorderColor = CharcoalInk,
-                        unfocusedBorderColor = SubtleBorder
+                        focusedTextColor = onSurface,
+                        unfocusedTextColor = onSurface,
+                        focusedContainerColor = surface,
+                        unfocusedContainerColor = surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        cursorColor = MaterialTheme.colorScheme.primary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -242,13 +242,13 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(SoftPillSurface),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.FolderOff,
                                     contentDescription = null,
-                                    tint = MutedGray,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(30.dp)
                                 )
                             }
@@ -260,7 +260,7 @@ fun LibraryScreen(
                                     "No matching files"
                                 },
                                 style = MaterialTheme.typography.titleLarge,
-                                color = CharcoalInk
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
@@ -270,7 +270,7 @@ fun LibraryScreen(
                                     "Try clearing your search or switching the filter chip above."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MutedGray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (state.libraryFiles.isEmpty()) {
                                 Spacer(modifier = Modifier.height(16.dp))
@@ -278,8 +278,8 @@ fun LibraryScreen(
                                     onClick = onCreateFirstPdf,
                                     shape = RoundedCornerShape(50),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = CharcoalInk,
-                                        contentColor = PureWhite
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
                                     )
                                 ) {
                                     Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -346,6 +346,7 @@ private fun LibraryFileCard(
     onRequestRenameItem: (LibraryFileItem) -> Unit,
     onDeleteItem: (LibraryFileItem) -> Unit
 ) {
+    val ext = LeafTheme.colors
     var menuExpanded by remember { mutableStateOf(false) }
     val onCardClick = remember(item, onPreviewItem) { { onPreviewItem(item) } }
 
@@ -365,23 +366,23 @@ private fun LibraryFileCard(
                     modifier = Modifier
                         .size(62.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(CoralBadgeBg),
+                        .background(ext.coralBadgeBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PictureAsPdf,
                         contentDescription = "PDF document",
-                        tint = ErrorCoral,
+                        tint = ext.coralBadgeInk,
                         modifier = Modifier.size(28.dp)
                     )
                 }
             } else {
-                val context = androidx.compose.ui.platform.LocalContext.current
+                val context = LocalContext.current
                 val request = remember(item.filePath) {
-                    coil.request.ImageRequest.Builder(context)
+                    ImageRequest.Builder(context)
                         .data(File(item.filePath))
                         .size(240, 240)
-                        .precision(coil.size.Precision.INEXACT)
+                        .precision(Precision.INEXACT)
                         .crossfade(true)
                         .build()
                 }
@@ -392,7 +393,7 @@ private fun LibraryFileCard(
                     modifier = Modifier
                         .size(62.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(SoftPillSurface)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
             }
 
@@ -402,7 +403,7 @@ private fun LibraryFileCard(
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -413,12 +414,12 @@ private fun LibraryFileCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (item.isPdf) CoralBadgeBg else SkyBadgeBg
+                        color = if (item.isPdf) ext.coralBadgeBg else ext.skyBadgeBg
                     ) {
                         Text(
                             text = item.extension,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (item.isPdf) ErrorCoral else SkyBadgeInk,
+                            color = if (item.isPdf) ext.coralBadgeInk else ext.skyBadgeInk,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -437,7 +438,7 @@ private fun LibraryFileCard(
                     Text(
                         text = detail,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MutedGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -447,7 +448,7 @@ private fun LibraryFileCard(
                 Text(
                     text = dateLabel,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -456,7 +457,7 @@ private fun LibraryFileCard(
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
                         contentDescription = "File options",
-                        tint = CharcoalInk,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -500,7 +501,7 @@ private fun LibraryFileCard(
                         LeafMenuItem(
                             title = "Delete",
                             icon = Icons.Filled.Delete,
-                            tint = ErrorCoral,
+                            tint = ext.coralBadgeInk,
                             onClick = {
                                 menuExpanded = false
                                 onDeleteItem(item)
@@ -520,12 +521,13 @@ private fun RenameFileDialog(
     onConfirm: (String) -> Unit
 ) {
     var text by remember(currentName) { mutableStateOf(currentName) }
+    val onSurface = MaterialTheme.colorScheme.onSurface
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = PureWhite,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(24.dp),
         title = {
-            Text(text = "Rename File", style = MaterialTheme.typography.titleLarge, color = CharcoalInk)
+            Text(text = "Rename File", style = MaterialTheme.typography.titleLarge, color = onSurface)
         },
         text = {
             OutlinedTextField(
@@ -534,8 +536,11 @@ private fun RenameFileDialog(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = CharcoalInk,
-                    unfocusedBorderColor = SubtleBorder
+                    focusedTextColor = onSurface,
+                    unfocusedTextColor = onSurface,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    cursorColor = MaterialTheme.colorScheme.primary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -546,8 +551,8 @@ private fun RenameFileDialog(
                 enabled = text.isNotBlank(),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CharcoalInk,
-                    contentColor = PureWhite
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Text("Save")
@@ -555,7 +560,7 @@ private fun RenameFileDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MutedGray)
+                Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

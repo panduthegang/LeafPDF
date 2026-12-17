@@ -79,11 +79,34 @@ enum class StudioTool(
         subtitle = "Reorder and join multiple PDF documents into one unified file",
         badge = "Combiner"
     ),
+    COMPRESS_PDF(
+        title = "Compress PDF",
+        subtitle = "Shrink 50+ MB PDFs down to 1–2 MB offline while preserving readability",
+        badge = "PDF Shrink"
+    ),
     PROTECT_PDF(
         title = "Lock / Unlock PDF",
         subtitle = "Password-protect sensitive PDFs or remove an existing lock offline",
         badge = "Security"
     )
+}
+
+@Immutable
+enum class AppThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+@Immutable
+enum class PdfCompressionPreset(
+    val label: String,
+    val subtitle: String,
+    val targetBytes: Long?
+) {
+    BALANCED("Balanced", "Keep selectable text", null),
+    UNDER_2MB("Under 2 MB", "Portal target ≤ 2 MB", 1_950_000L),
+    UNDER_1MB("Under 1 MB", "Max shrink ≤ 1 MB", 950_000L)
 }
 
 @Immutable
@@ -144,6 +167,7 @@ data class LibraryFileItem(
 
 @Immutable
 data class UserPreferences(
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val defaultPageSize: PdfPageSize = PdfPageSize.A4,
     val defaultMargin: PdfMargin = PdfMargin.COMPACT,
     val defaultQuality: Int = 85,

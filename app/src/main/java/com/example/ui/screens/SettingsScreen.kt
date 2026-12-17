@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,22 +33,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.example.data.AppThemeMode
 import com.example.data.PdfMargin
 import com.example.data.PdfPageSize
 import com.example.ui.LeafPdfUiState
 import com.example.ui.components.EditorialCardShell
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.MintBadgeBg
-import com.example.ui.theme.MintBadgeInk
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SageGlowAccent
-import com.example.ui.theme.SoftPillSurface
+import com.example.ui.theme.LeafTheme
 import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     state: LeafPdfUiState,
+    onSetThemeMode: (AppThemeMode) -> Unit,
     onSetDefaultPageSize: (PdfPageSize) -> Unit,
     onSetDefaultMargin: (PdfMargin) -> Unit,
     onSetDefaultQuality: (Int) -> Unit,
@@ -55,6 +52,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
+    val ext = LeafTheme.colors
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -78,12 +76,12 @@ fun SettingsScreen(
                     Text(
                         text = "Preferences",
                         style = MaterialTheme.typography.headlineLarge,
-                        color = CharcoalInk
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Defaults for your offline PDF & image workflow",
+                        text = "Appearance and defaults for your offline workflow",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MutedGray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -95,13 +93,13 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(MintBadgeBg),
+                                .background(ext.mintBadgeBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.CloudOff,
                                 contentDescription = null,
-                                tint = MintBadgeInk,
+                                tint = ext.mintBadgeInk,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -110,15 +108,57 @@ fun SettingsScreen(
                             Text(
                                 text = "100% On-Device Processing",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = CharcoalInk
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Your photos and documents never leave your phone. Works completely offline.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MutedGray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+                }
+            }
+
+            item(key = "appearance_theme_card") {
+                EditorialCardShell(onClick = null, cornerRadius = 22.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.DarkMode,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Theme",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Follows system setting by default",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    ChipGroupSection(
+                        title = "App Appearance",
+                        items = AppThemeMode.entries,
+                        selected = prefs.themeMode,
+                        labelOf = { it.label },
+                        onSelect = onSetThemeMode
+                    )
                 }
             }
 
@@ -132,13 +172,13 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(SoftPillSurface),
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.SaveAlt,
                                 contentDescription = null,
-                                tint = CharcoalInk,
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -147,12 +187,12 @@ fun SettingsScreen(
                             Text(
                                 text = "Save Copies to Device Folders",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = CharcoalInk
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Also export to Documents/LeafPDF & Pictures/LeafPDF",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MutedGray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -160,11 +200,11 @@ fun SettingsScreen(
                             checked = prefs.autoExportToDeviceFolders,
                             onCheckedChange = onSetAutoExport,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = PureWhite,
-                                checkedTrackColor = CharcoalInk,
-                                uncheckedThumbColor = CharcoalInk,
-                                uncheckedTrackColor = SoftPillSurface,
-                                uncheckedBorderColor = SageGlowAccent
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                uncheckedBorderColor = ext.sageGlowAccent
                             )
                         )
                     }
@@ -200,12 +240,12 @@ fun SettingsScreen(
                         Text(
                             text = "Default PDF Image Quality",
                             style = MaterialTheme.typography.titleSmall,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "${prefs.defaultQuality}%",
                             style = MaterialTheme.typography.titleSmall,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Slider(
@@ -213,9 +253,9 @@ fun SettingsScreen(
                         onValueChange = { onSetDefaultQuality(it.roundToInt()) },
                         valueRange = 50f..100f,
                         colors = SliderDefaults.colors(
-                            thumbColor = CharcoalInk,
-                            activeTrackColor = CharcoalInk,
-                            inactiveTrackColor = SoftPillSurface
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                     )
                 }

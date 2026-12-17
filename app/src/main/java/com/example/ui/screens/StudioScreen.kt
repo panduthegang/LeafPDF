@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,10 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.AutoAwesomeMotion
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
@@ -71,19 +70,7 @@ import com.example.ui.LeafPdfUiState
 import com.example.ui.components.EditorialCardShell
 import com.example.ui.components.HeaderCircleButton
 import com.example.ui.formatFileSize
-import com.example.ui.theme.AmberBadgeBg
-import com.example.ui.theme.AmberBadgeInk
-import com.example.ui.theme.BodyInk
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.CoralBadgeBg
-import com.example.ui.theme.ErrorCoral
-import com.example.ui.theme.MintBadgeBg
-import com.example.ui.theme.MintBadgeInk
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SkyBadgeBg
-import com.example.ui.theme.SkyBadgeInk
-import com.example.ui.theme.SoftPillSurface
+import com.example.ui.theme.LeafTheme
 import java.io.File
 
 @Composable
@@ -94,6 +81,7 @@ fun StudioScreen(
     onPreviewItem: (LibraryFileItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LeafTheme.colors
     val listState = rememberLazyListState()
     val recentFiles = remember(state.libraryFiles) { state.libraryFiles.take(8) }
     val openPdfMaker = remember(onOpenTool) { { onOpenTool(StudioTool.IMAGES_TO_PDF) } }
@@ -129,7 +117,7 @@ fun StudioScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = MintBadgeBg
+                                color = ext.mintBadgeBg
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -139,13 +127,13 @@ fun StudioScreen(
                                     Icon(
                                         imageVector = Icons.Filled.OfflinePin,
                                         contentDescription = null,
-                                        tint = MintBadgeInk,
+                                        tint = ext.mintBadgeInk,
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
                                         text = "100% OFFLINE STUDIO",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MintBadgeInk,
+                                        color = ext.mintBadgeInk,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -156,12 +144,12 @@ fun StudioScreen(
                         Text(
                             text = "LeafPDF",
                             style = MaterialTheme.typography.headlineLarge,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Create PDFs & convert images on-device",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MutedGray
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -194,7 +182,7 @@ fun StudioScreen(
                         )
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = CharcoalInk,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(12.dp)
@@ -202,7 +190,7 @@ fun StudioScreen(
                             Text(
                                 text = "Most Used",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = PureWhite,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
@@ -213,13 +201,13 @@ fun StudioScreen(
                     Text(
                         text = "Turn Photos into Multi-Page PDF",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = CharcoalInk
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Pick gallery photos or snap with your camera, reorder or rotate pages, pick A4 or US Letter sizing, and save offline.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = BodyInk
+                        color = ext.bodyInk
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -240,7 +228,7 @@ fun StudioScreen(
                 Text(
                     text = "Offline Tools",
                     style = MaterialTheme.typography.titleLarge,
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -268,17 +256,18 @@ fun StudioScreen(
                         Text(
                             text = "Recent Creations",
                             style = MaterialTheme.typography.titleLarge,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Surface(
                             onClick = onOpenLibraryTab,
                             shape = RoundedCornerShape(50),
-                            color = PureWhite
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Text(
                                 text = "See all",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = CharcoalInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -331,8 +320,8 @@ private fun HeroBottomActionRow(
             onClick = onMakePdf,
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
-                containerColor = CharcoalInk,
-                contentColor = PureWhite
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             modifier = Modifier
@@ -359,12 +348,12 @@ private fun HeroBottomActionRow(
 private fun StatPill(text: String) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = SoftPillSurface
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = CharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -378,7 +367,7 @@ private fun ToolActionCard(
     tool: StudioTool,
     onOpenTool: (StudioTool) -> Unit
 ) {
-    val (icon, badgeBg, badgeInk) = remember(tool) { toolVisuals(tool) }
+    val (icon, badgeBg, badgeInk) = toolVisuals(tool)
     val onClick = remember(tool, onOpenTool) { { onOpenTool(tool) } }
     EditorialCardShell(
         onClick = onClick,
@@ -413,7 +402,7 @@ private fun ToolActionCard(
                     Text(
                         text = tool.title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.CenterVertically)
@@ -437,7 +426,7 @@ private fun ToolActionCard(
                 Text(
                     text = tool.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -449,13 +438,13 @@ private fun ToolActionCard(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(SoftPillSurface),
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "Open ${tool.title}",
-                    tint = CharcoalInk,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -468,6 +457,7 @@ private fun RecentFileCard(
     item: LibraryFileItem,
     onPreviewItem: (LibraryFileItem) -> Unit
 ) {
+    val ext = LeafTheme.colors
     val context = LocalContext.current
     val onClick = remember(item, onPreviewItem) { { onPreviewItem(item) } }
     val subtitle = remember(item.isPdf, item.pageCount, item.extension, item.sizeBytes) {
@@ -481,7 +471,8 @@ private fun RecentFileCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = PureWhite,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
         modifier = Modifier.width(156.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -491,13 +482,13 @@ private fun RecentFileCard(
                         .fillMaxWidth()
                         .height(84.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(CoralBadgeBg),
+                        .background(ext.coralBadgeBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PictureAsPdf,
                         contentDescription = null,
-                        tint = ErrorCoral,
+                        tint = ext.coralBadgeInk,
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -518,14 +509,14 @@ private fun RecentFileCard(
                         .fillMaxWidth()
                         .height(84.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(SoftPillSurface)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = item.name,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = CharcoalInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -533,7 +524,7 @@ private fun RecentFileCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MutedGray
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -541,6 +532,7 @@ private fun RecentFileCard(
 
 @Composable
 fun DeveloperAttributionPill(modifier: Modifier = Modifier) {
+    val ext = LeafTheme.colors
     val uriHandler = LocalUriHandler.current
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -549,8 +541,8 @@ fun DeveloperAttributionPill(modifier: Modifier = Modifier) {
         Surface(
             onClick = { uriHandler.openUri("https://harshrathod-portfolio.vercel.app/") },
             shape = RoundedCornerShape(50),
-            color = PureWhite,
-            border = androidx.compose.foundation.BorderStroke(0.85.dp, com.example.ui.theme.SubtleBorder),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .testTag("developer_portfolio_pill")
@@ -564,34 +556,34 @@ fun DeveloperAttributionPill(modifier: Modifier = Modifier) {
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(MintBadgeBg),
+                        .background(ext.mintBadgeBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Code,
                         contentDescription = null,
-                        tint = MintBadgeInk,
+                        tint = ext.mintBadgeInk,
                         modifier = Modifier.size(13.dp)
                     )
                 }
                 Text(
                     text = "Developed by ",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MutedGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false
                 )
                 Text(
                     text = "Harsh Rathod",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     softWrap = false
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                     contentDescription = "Open Harsh Rathod portfolio",
-                    tint = MintBadgeInk,
+                    tint = ext.mintBadgeInk,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -599,11 +591,16 @@ fun DeveloperAttributionPill(modifier: Modifier = Modifier) {
     }
 }
 
-private fun toolVisuals(tool: StudioTool): Triple<ImageVector, Color, Color> = when (tool) {
-    StudioTool.IMAGES_TO_PDF -> Triple(Icons.Filled.PictureAsPdf, MintBadgeBg, MintBadgeInk)
-    StudioTool.FORMAT_CONVERTER -> Triple(Icons.Filled.SwapHoriz, SkyBadgeBg, SkyBadgeInk)
-    StudioTool.PDF_TO_IMAGES -> Triple(Icons.Filled.Image, AmberBadgeBg, AmberBadgeInk)
-    StudioTool.COMPRESS_IMAGE -> Triple(Icons.Filled.Compress, MintBadgeBg, MintBadgeInk)
-    StudioTool.MERGE_PDFS -> Triple(Icons.Filled.MergeType, CoralBadgeBg, ErrorCoral)
-    StudioTool.PROTECT_PDF -> Triple(Icons.Filled.Lock, MintBadgeBg, MintBadgeInk)
+@Composable
+private fun toolVisuals(tool: StudioTool): Triple<ImageVector, Color, Color> {
+    val ext = LeafTheme.colors
+    return when (tool) {
+        StudioTool.IMAGES_TO_PDF -> Triple(Icons.Filled.PictureAsPdf, ext.mintBadgeBg, ext.mintBadgeInk)
+        StudioTool.FORMAT_CONVERTER -> Triple(Icons.Filled.SwapHoriz, ext.skyBadgeBg, ext.skyBadgeInk)
+        StudioTool.PDF_TO_IMAGES -> Triple(Icons.Filled.Image, ext.amberBadgeBg, ext.amberBadgeInk)
+        StudioTool.COMPRESS_IMAGE -> Triple(Icons.Filled.Compress, ext.mintBadgeBg, ext.mintBadgeInk)
+        StudioTool.MERGE_PDFS -> Triple(Icons.Filled.MergeType, ext.coralBadgeBg, ext.coralBadgeInk)
+        StudioTool.COMPRESS_PDF -> Triple(Icons.Filled.Compress, ext.skyBadgeBg, ext.skyBadgeInk)
+        StudioTool.PROTECT_PDF -> Triple(Icons.Filled.Lock, ext.amberBadgeBg, ext.amberBadgeInk)
+    }
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
@@ -42,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -53,15 +55,7 @@ import com.example.data.LibraryFileItem
 import com.example.ui.components.EditorialDetailBottomSheet
 import com.example.ui.formatFileSize
 import com.example.ui.formatShortDate
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.CoralBadgeBg
-import com.example.ui.theme.ErrorCoral
-import com.example.ui.theme.MintBadgeBg
-import com.example.ui.theme.MintBadgeInk
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SoftPillSurface
-import com.example.ui.theme.SubtleBorder
+import com.example.ui.theme.LeafTheme
 import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -74,10 +68,12 @@ fun DetailViewerSheet(
     onShare: (LibraryFileItem) -> Unit,
     onSaveAs: (LibraryFileItem) -> Unit,
     onExtractPdfImages: (LibraryFileItem) -> Unit,
+    onCompressPdf: (LibraryFileItem) -> Unit,
     onProtectPdf: (LibraryFileItem) -> Unit,
     onConvertImage: (LibraryFileItem) -> Unit,
     onDelete: (LibraryFileItem) -> Unit
 ) {
+    val ext = LeafTheme.colors
     val context = LocalContext.current
     val heroRequest = remember(item.filePath) {
         ImageRequest.Builder(context)
@@ -100,7 +96,7 @@ fun DetailViewerSheet(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(SoftPillSurface)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
             }
         }
@@ -115,7 +111,7 @@ fun DetailViewerSheet(
                     Text(
                         text = item.name,
                         style = MaterialTheme.typography.headlineMedium,
-                        color = CharcoalInk
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -147,8 +143,8 @@ fun DetailViewerSheet(
                         onClick = { onShare(item) },
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = CharcoalInk,
-                            contentColor = PureWhite
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         modifier = Modifier.weight(1f)
@@ -160,87 +156,170 @@ fun DetailViewerSheet(
                     OutlinedButton(
                         onClick = { onSaveAs(item) },
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, SubtleBorder),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Filled.Download, contentDescription = null, tint = CharcoalInk, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Filled.Download,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text("Save Copy", style = MaterialTheme.typography.labelLarge, color = CharcoalInk)
+                        Text(
+                            "Save Copy",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            when {
-                                item.isPdf && item.isEncrypted -> onProtectPdf(item)
-                                item.isPdf -> onExtractPdfImages(item)
-                                else -> onConvertImage(item)
-                            }
-                        },
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, SubtleBorder),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                        modifier = Modifier.weight(1f)
+                if (item.isPdf && !item.isEncrypted) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = when {
-                                item.isPdf && item.isEncrypted -> Icons.Filled.LockOpen
-                                item.isPdf -> Icons.Filled.Image
-                                else -> Icons.Filled.SwapHoriz
-                            },
-                            contentDescription = null,
-                            tint = CharcoalInk,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = when {
-                                item.isPdf && item.isEncrypted -> "Unlock PDF"
-                                item.isPdf -> "Extract Pages"
-                                else -> "Convert Format"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = CharcoalInk,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    if (item.isPdf && !item.isEncrypted) {
                         OutlinedButton(
-                            onClick = { onProtectPdf(item) },
+                            onClick = { onExtractPdfImages(item) },
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, SubtleBorder),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = "Lock PDF",
-                                tint = CharcoalInk,
+                                imageVector = Icons.Filled.Image,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Extract",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onCompressPdf(item) },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Compress,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Compress",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = { onDelete(item) },
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, CoralBadgeBg),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "Delete file",
-                            tint = ErrorCoral,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        OutlinedButton(
+                            onClick = { onProtectPdf(item) },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Lock with Password",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onDelete(item) },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, ext.coralBadgeBg),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Delete file",
+                                tint = ext.coralBadgeInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (item.isPdf && item.isEncrypted) {
+                                    onProtectPdf(item)
+                                } else {
+                                    onConvertImage(item)
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = if (item.isPdf && item.isEncrypted) {
+                                    Icons.Filled.LockOpen
+                                } else {
+                                    Icons.Filled.SwapHoriz
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (item.isPdf && item.isEncrypted) "Unlock PDF" else "Convert Format",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onDelete(item) },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, ext.coralBadgeBg),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Delete file",
+                                tint = ext.coralBadgeInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
 
@@ -249,7 +328,7 @@ fun DetailViewerSheet(
                     Text(
                         text = "Document Preview",
                         style = MaterialTheme.typography.titleMedium,
-                        color = CharcoalInk
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -261,7 +340,7 @@ fun DetailViewerSheet(
                 item(key = "sheet_locked_notice", contentType = "locked_notice") {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = MintBadgeBg,
+                        color = ext.mintBadgeBg,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
@@ -274,13 +353,13 @@ fun DetailViewerSheet(
                             Icon(
                                 imageVector = Icons.Filled.Lock,
                                 contentDescription = null,
-                                tint = MintBadgeInk,
+                                tint = ext.mintBadgeInk,
                                 modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 text = "This PDF is password-protected. Tap Unlock PDF above and enter your password to preview or extract pages.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MintBadgeInk
+                                color = ext.mintBadgeInk
                             )
                         }
                     }
@@ -294,7 +373,7 @@ fun DetailViewerSheet(
                             .padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = CharcoalInk)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
             } else {
@@ -309,8 +388,8 @@ fun DetailViewerSheet(
                     }
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = SoftPillSurface,
-                        border = BorderStroke(1.dp, SubtleBorder),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
@@ -324,13 +403,13 @@ fun DetailViewerSheet(
                                     .fillMaxWidth()
                                     .aspectRatio(ratio)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(PureWhite)
+                                    .background(Color.White)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Page ${idx + 1} of ${item.pageCount}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MutedGray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -340,7 +419,7 @@ fun DetailViewerSheet(
                     item(key = "sheet_more_pages_notice", contentType = "notice") {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = MintBadgeBg,
+                            color = ext.mintBadgeBg,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp)
@@ -348,7 +427,7 @@ fun DetailViewerSheet(
                             Text(
                                 text = "Showing first ${pdfPages.size} of ${item.pageCount} pages in quick preview.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MintBadgeInk,
+                                color = ext.mintBadgeInk,
                                 modifier = Modifier.padding(12.dp)
                             )
                         }
@@ -363,12 +442,12 @@ fun DetailViewerSheet(
 private fun MetaBadge(text: String) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = SoftPillSurface
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = CharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)

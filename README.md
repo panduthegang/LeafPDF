@@ -27,7 +27,7 @@
 
 ## Overview
 
-**LeafPDF** lets you create multi-page PDFs from photos or camera captures, convert between image formats (`JPG`, `PNG`, `WEBP`), extract PDF pages to images, compress/resize photos, merge multiple PDFs, and lock/unlock PDFs with passwords — **completely offline** with zero cloud uploads, zero ads, and zero broad storage permissions.
+**LeafPDF** lets you create multi-page PDFs from photos or camera captures, convert between image formats (`JPG`, `PNG`, `WEBP`), extract PDF pages to images, compress/resize photos, shrink large PDFs down to 1–2 MB, merge multiple PDFs, and lock/unlock PDFs with passwords — **completely offline** with zero cloud uploads, zero ads, and zero broad storage permissions.
 
 All created files are stored cleanly in your in-app **Library** and can also be auto-exported to your device's `Documents/LeafPDF` and `Pictures/LeafPDF` folders, shared via system sharesheet, or saved anywhere with **Save Copy As**.
 
@@ -49,27 +49,30 @@ All created files are stored cleanly in your in-app **Library** and can also be 
   - Scale image dimensions (`100%`, `75%`, `50%`) and tune compression quality (`25%–95%`) with live before-and-after savings (`MB → KB • % saved`).
 - **Merge PDFs**
   - Select 2+ PDFs, reorder them, view total combined page count, and merge into a single PDF document offline.
+- **Compress PDF (50+ MB → 1–2 MB Offline Shrinker)**
+  - Choose between **Balanced** (recompresses embedded images via `pdfbox-android` while keeping selectable PDF text intact), **Under 2 MB**, or **Under 1 MB** targets for strict portal/form uploads.
+  - Uses memory-safe single-page streaming and adaptive JPEG byte-budget optimization when heavy scanned or vector PDFs must hit a strict `1 MB` or `2 MB` cap.
 - **Lock / Unlock PDF (Offline Password Security)**
   - Encrypt any PDF with 128-bit password protection and optional printing restrictions using on-device **Apache PDFBox Android**.
   - Unlock password-protected PDFs locally when you provide the password.
 - **Quick Share-Sheet Target (`Send to LeafPDF`)**
   - Share single or multiple photos or PDFs directly from Android Gallery, Files, or messaging apps into LeafPDF.
-  - Shared photos open straight into the image studio with quick-switching between PDF Maker, Converter, and Compressor; shared PDFs open a quick router for Lock/Unlock, Extract, or Merge.
+  - Shared photos open straight into the image studio with quick-switching between PDF Maker, Converter, and Compressor; shared PDFs open a quick router for Compress, Lock/Unlock, Extract, or Merge.
 - **Offline Library & Draggable Preview Sheet**
   - Search by filename, filter by `All Files`, `PDFs`, or `Images`, and sort by Newest, Largest, or Name A–Z.
-  - Tap any PDF to preview rendered pages inside a smooth Material 3 bottom sheet, or rename, share, extract, lock/unlock, convert, and delete files.
-- **Persistent Preferences**
-  - Configure default PDF page size, margins, quality, and auto-export toggle via Jetpack DataStore.
+  - Tap any PDF to preview rendered pages inside a smooth Material 3 bottom sheet, or rename, share, extract, compress, lock/unlock, convert, and delete files.
+- **Theme & Persistent Preferences**
+  - Switch between **System** (default), crisp **Light**, or OLED **Dark** (`White & Black`) theme right from Preferences, alongside default PDF page size, margins, quality, and auto-export via Jetpack DataStore.
 
 ---
 
 ## Design System
 
-LeafPDF follows a warm **Sage-Mint Editorial** Material 3 design system:
-- **Canvas**: Vertical atmospheric gradient (`#F5F7F4` → `#EFF4EE` → `#C8E2CA`) with crisp `#FFFFFF` `26.dp` cards and `#E5E8E3` hairline borders.
+LeafPDF supports both **Sage-Mint Light** and **OLED Black & White Dark** Material 3 themes (following System by default):
+- **Light & Dark Palettes**: Crisp `#FFFFFF` cards on atmospheric sage (`#F5F7F4` → `#C8E2CA`) in Light mode, and `#141816` cards with crisp `#F5F7F4` typography on deep OLED obsidian (`#080A09` → `#142119`) in Dark mode.
 - **Typography**: Bundled local **Plus Jakarta Sans** (`res/font/plus_jakarta_sans.ttf`).
-- **Navigation**: Floating pill bottom bar with spring scale transitions and radial mint active halo (`#B8DFBC` → `#F3FAF3`).
-- **Adaptive & Edge-to-Edge**: Full `enableEdgeToEdge()` support, `48.dp` accessible touch targets, and `FlowRow` responsive badges across compact phones and tablets.
+- **Navigation**: Floating pill bottom bar with spring scale transitions and radial mint active halo.
+- **Adaptive & Edge-to-Edge**: Dynamic `enableEdgeToEdge()` status/nav bar contrast across themes, `48.dp` accessible touch targets, and `FlowRow` responsive badges across compact phones and tablets.
 
 ---
 

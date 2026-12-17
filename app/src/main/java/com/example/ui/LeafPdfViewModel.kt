@@ -8,11 +8,13 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AlphaFillColor
+import com.example.data.AppThemeMode
 import com.example.data.CompressionSummary
 import com.example.data.ImageOutputFormat
 import com.example.data.LibraryFileItem
 import com.example.data.LibraryFilter
 import com.example.data.LibrarySort
+import com.example.data.PdfCompressionPreset
 import com.example.data.PdfMargin
 import com.example.data.PdfPageSize
 import com.example.data.PdfSecurityMode
@@ -79,6 +81,8 @@ data class LeafPdfUiState(
     val compressQuality: Int = 75,
     val compressFormat: ImageOutputFormat = ImageOutputFormat.JPG,
     val mergeOutputName: String = "",
+    val compressPdfPreset: PdfCompressionPreset = PdfCompressionPreset.BALANCED,
+    val compressPdfOutputName: String = "",
     val pdfSecurityMode: PdfSecurityMode = PdfSecurityMode.LOCK,
     val pdfPassword: String = "",
     val pdfConfirmPassword: String = "",
@@ -197,6 +201,8 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 pdfOutputName = "",
                 convertBaseName = "",
                 mergeOutputName = "",
+                compressPdfPreset = PdfCompressionPreset.BALANCED,
+                compressPdfOutputName = "",
                 pdfPassword = "",
                 pdfConfirmPassword = "",
                 pdfProtectOutputName = "",
@@ -320,7 +326,8 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
             }
             _state.update { state ->
                 val updated = if (state.activeTool == StudioTool.PDF_TO_IMAGES ||
-                    state.activeTool == StudioTool.PROTECT_PDF
+                    state.activeTool == StudioTool.PROTECT_PDF ||
+                    state.activeTool == StudioTool.COMPRESS_PDF
                 ) {
                     listOf(inspected.first())
                 } else {
@@ -381,6 +388,9 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
     fun updateCompressFormat(format: ImageOutputFormat) = _state.update { it.copy(compressFormat = format) }
 
     fun updateMergeOutputName(name: String) = _state.update { it.copy(mergeOutputName = name) }
+
+    fun updateCompressPdfPreset(preset: PdfCompressionPreset) = _state.update { it.copy(compressPdfPreset = preset) }
+    fun updateCompressPdfOutputName(name: String) = _state.update { it.copy(compressPdfOutputName = name) }
 
     fun updatePdfSecurityMode(mode: PdfSecurityMode) = _state.update {
         it.copy(pdfSecurityMode = mode, pdfPassword = "", pdfConfirmPassword = "", toolResult = null)
@@ -633,6 +643,53 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun runCompressPdf() {
+        val current = uiState.value
+        val pdf = current.selectedPdfs.firstOrNull() ?: return
+        if (current.progress.isProcessing) return
+
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    progress = ProcessingProgress(true, "Compressing PDF...", 0, pdf.pageCount.coerceAtLeast(1)),
+                    toolResult = null
+                )
+            }
+            runCatching {
+                engine.compressPdf(
+                    pdfUri = pdf.uri,
+                    outputName = current.compressPdfOutputName,
+                    preset = current.compressPdfPreset,
+                    autoExport = current.preferences.autoExportToDeviceFolders
+                ) { done, total ->
+                    _state.update {
+                        it.copy(progress = ProcessingProgress(true, "Optimizing page $done of $total", done, total))
+                    }
+                }
+            }.onSuccess { (created, summary) ->
+                refreshLibrary()
+                _state.update {
+                    it.copy(
+                        progress = ProcessingProgress(),
+                        toolResult = ToolResult(
+                            title = "PDF Compressed",
+                            summary = "${created.pageCount} page(s) • ${formatFileSize(created.sizeBytes)}",
+                            createdItems = listOf(created),
+                            compressionSummary = summary
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _state.update {
+                    it.copy(
+                        progress = ProcessingProgress(),
+                        snackbarMessage = err.message ?: "Could not compress selected PDF."
+                    )
+                }
+            }
+        }
+    }
+
     fun runProtectPdf() {
         val current = uiState.value
         val pdf = current.selectedPdfs.firstOrNull() ?: return
@@ -817,6 +874,13 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         addLibraryPdfToTool(item)
     }
 
+    fun sendToCompressPdf(item: LibraryFileItem) {
+        if (!item.isPdf || item.isEncrypted) return
+        closePreview()
+        openTool(StudioTool.COMPRESS_PDF)
+        addLibraryPdfToTool(item)
+    }
+
     fun sendToFormatConverter(item: LibraryFileItem) {
         if (item.isPdf) return
         closePreview()
@@ -880,6 +944,10 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
             putExtra(Intent.EXTRA_STREAM, shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { prefsRepo.setThemeMode(mode) }
     }
 
     fun setDefaultPageSize(size: PdfPageSize) {

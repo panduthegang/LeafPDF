@@ -19,17 +19,27 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.example.data.AlphaFillColor
+import com.example.data.CompressionSummary
 import com.example.data.ImageOutputFormat
 import com.example.data.LibraryFileItem
+import com.example.data.PdfCompressionPreset
 import com.example.data.PdfMargin
 import com.example.data.PdfPageSize
 import com.example.data.SelectedImageItem
 import com.example.data.SelectedPdfItem
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -423,6 +433,289 @@ class OfflineMediaEngine(private val context: Context) {
         }
 
         buildLibraryItem(outFile, pageCountOverride = currentPage)
+    }
+
+    suspend fun compressPdf(
+        pdfUri: Uri,
+        outputName: String,
+        preset: PdfCompressionPreset,
+        autoExport: Boolean,
+        onProgress: (Int, Int) -> Unit
+    ): Pair<LibraryFileItem, CompressionSummary> = withContext(Dispatchers.IO) {
+        pdfBoxReady
+        val (displayName, queriedSize) = queryDisplayNameAndSize(pdfUri)
+        val originalBytes = if (queriedSize > 0L) {
+            queriedSize
+        } else {
+            runCatching {
+                context.contentResolver.openFileDescriptor(pdfUri, "r")?.use { it.statSize } ?: 0L
+            }.getOrDefault(0L)
+        }
+
+        val defaultStem = sanitizeBaseName(displayName?.substringBeforeLast('.') ?: "", "Compressed_${timestampStamp()}")
+        val cleanBase = sanitizeBaseName(outputName, "${defaultStem}_compressed")
+        val outFile = uniqueTargetFile("$cleanBase.pdf")
+
+        val maxEdge = when (preset) {
+            PdfCompressionPreset.BALANCED -> 1400
+            PdfCompressionPreset.UNDER_2MB -> 1100
+            PdfCompressionPreset.UNDER_1MB -> 850
+        }
+        val jpegQuality = when (preset) {
+            PdfCompressionPreset.BALANCED -> 0.68f
+            PdfCompressionPreset.UNDER_2MB -> 0.52f
+            PdfCompressionPreset.UNDER_1MB -> 0.38f
+        }
+
+        var pageCount = 1
+        val visitedObjects = mutableSetOf<COSBase>()
+
+        context.contentResolver.openInputStream(pdfUri)?.use { input ->
+            val doc = try {
+                PDDocument.load(input)
+            } catch (_: InvalidPasswordException) {
+                throw IllegalStateException("This PDF is password-protected. Unlock it in Lock / Unlock PDF first.")
+            }
+            try {
+                pageCount = doc.numberOfPages.coerceAtLeast(1)
+                for (i in 0 until doc.numberOfPages) {
+                    onProgress(i + 1, pageCount)
+                    val page = doc.getPage(i)
+                    page.resources?.let { res ->
+                        recompressPdfResources(
+                            doc = doc,
+                            resources = res,
+                            maxEdge = maxEdge,
+                            jpegQuality = jpegQuality,
+                            visited = visitedObjects
+                        )
+                    }
+                }
+                doc.save(outFile)
+            } finally {
+                doc.close()
+            }
+        } ?: throw IllegalStateException("Unable to open selected PDF.")
+
+        val targetBytes = preset.targetBytes
+        if (targetBytes != null && outFile.length() > targetBytes) {
+            val tempTargetFile = File(context.cacheDir, "compress_${UUID.randomUUID()}.pdf")
+            try {
+                compressPdfToByteBudget(
+                    pdfUri = pdfUri,
+                    destFile = tempTargetFile,
+                    targetBytes = targetBytes,
+                    pageCountHint = pageCount,
+                    onProgress = onProgress
+                )
+                if (tempTargetFile.exists() && tempTargetFile.length() in 1L until outFile.length()) {
+                    tempTargetFile.copyTo(outFile, overwrite = true)
+                }
+            } finally {
+                tempTargetFile.delete()
+            }
+        } else if (targetBytes == null && originalBytes > 0L && outFile.length() > originalBytes) {
+            context.contentResolver.openInputStream(pdfUri)?.use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+        }
+
+        if (autoExport) {
+            exportPdfToDeviceDocuments(outFile)
+        }
+
+        val item = buildLibraryItem(outFile, pageCountOverride = pageCount, isEncryptedOverride = false)
+        val summary = CompressionSummary(
+            originalBytes = if (originalBytes > 0L) originalBytes else item.sizeBytes,
+            outputBytes = item.sizeBytes,
+            fileCount = 1
+        )
+        item to summary
+    }
+
+    private fun recompressPdfResources(
+        doc: PDDocument,
+        resources: PDResources,
+        maxEdge: Int,
+        jpegQuality: Float,
+        visited: MutableSet<COSBase>
+    ) {
+        val names = resources.xObjectNames?.toList().orEmpty()
+        for (name in names) {
+            val xObject = runCatching { resources.getXObject(name) }.getOrNull() ?: continue
+            val cos = xObject.cosObject
+            if (!visited.add(cos)) continue
+
+            when (xObject) {
+                is PDFormXObject -> {
+                    xObject.resources?.let { nested ->
+                        recompressPdfResources(doc, nested, maxEdge, jpegQuality, visited)
+                    }
+                }
+                is PDImageXObject -> {
+                    if (xObject.isStencil) continue
+                    val rawBmp = runCatching { xObject.image }.getOrNull() ?: continue
+                    var workingBmp = rawBmp
+                    try {
+                        if (rawBmp.width < 64 || rawBmp.height < 64) continue
+                        val streamLen = runCatching { xObject.cosObject.length }.getOrDefault(0L)
+                        val isAlreadySmallJpeg =
+                            xObject.suffix.equals("jpg", ignoreCase = true) &&
+                                max(rawBmp.width, rawBmp.height) <= maxEdge &&
+                                streamLen in 1L..55_000L
+                        if (isAlreadySmallJpeg) continue
+
+                        if (rawBmp.hasAlpha()) {
+                            workingBmp = flattenAlpha(rawBmp, android.graphics.Color.WHITE)
+                        }
+
+                        val maxSide = max(workingBmp.width, workingBmp.height)
+                        if (maxSide > maxEdge) {
+                            val ratio = maxEdge.toFloat() / maxSide.toFloat()
+                            val targetW = (workingBmp.width * ratio).roundToInt().coerceAtLeast(32)
+                            val targetH = (workingBmp.height * ratio).roundToInt().coerceAtLeast(32)
+                            val scaled = Bitmap.createScaledBitmap(workingBmp, targetW, targetH, true)
+                            if (scaled !== workingBmp && workingBmp !== rawBmp) {
+                                workingBmp.recycle()
+                            }
+                            workingBmp = scaled
+                        }
+
+                        val replacement = JPEGFactory.createFromImage(doc, workingBmp, jpegQuality)
+                        resources.put(name, replacement)
+                        visited.add(replacement.cosObject)
+                    } catch (_: Throwable) {
+                    } finally {
+                        if (workingBmp !== rawBmp && !workingBmp.isRecycled) {
+                            workingBmp.recycle()
+                        }
+                        if (!rawBmp.isRecycled) {
+                            rawBmp.recycle()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun compressPdfToByteBudget(
+        pdfUri: Uri,
+        destFile: File,
+        targetBytes: Long,
+        pageCountHint: Int,
+        onProgress: (Int, Int) -> Unit
+    ) {
+        val pfd = context.contentResolver.openFileDescriptor(pdfUri, "r")
+            ?: throw IllegalStateException("Unable to open selected PDF.")
+
+        pfd.use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                val count = renderer.pageCount.coerceAtLeast(1)
+                val overheadEstimate = 24_000L + (count * 700L)
+                val payloadBudget = (targetBytes - overheadEstimate).coerceAtLeast(160_000L)
+                val perPageBudget = (payloadBudget / count).coerceAtLeast(10_000L)
+
+                val initialMaxEdge = when {
+                    perPageBudget >= 140_000L -> 1240
+                    perPageBudget >= 70_000L -> 1020
+                    perPageBudget >= 35_000L -> 840
+                    else -> 680
+                }
+                val initialQuality = when {
+                    perPageBudget >= 140_000L -> 66
+                    perPageBudget >= 70_000L -> 56
+                    perPageBudget >= 35_000L -> 46
+                    else -> 36
+                }
+
+                val outDoc = PDDocument()
+                try {
+                    for (i in 0 until count) {
+                        onProgress(i + 1, count.coerceAtLeast(pageCountHint))
+                        renderer.openPage(i).use { page ->
+                            val ptW = page.width.coerceAtLeast(100)
+                            val ptH = page.height.coerceAtLeast(100)
+                            val pageScale = initialMaxEdge.toFloat() / max(ptW, ptH).toFloat()
+                            val renderW = (ptW * pageScale).roundToInt().coerceIn(280, initialMaxEdge)
+                            val renderH = (ptH * pageScale).roundToInt().coerceIn(280, initialMaxEdge)
+
+                            var bitmap = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
+                            try {
+                                bitmap.eraseColor(android.graphics.Color.WHITE)
+                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+
+                                val jpegBytes = encodeBitmapWithinBudget(
+                                    source = bitmap,
+                                    perPageBudget = perPageBudget,
+                                    startQuality = initialQuality
+                                )
+
+                                val pdPage = PDPage(PDRectangle(ptW.toFloat(), ptH.toFloat()))
+                                outDoc.addPage(pdPage)
+                                val pdImage = JPEGFactory.createFromByteArray(outDoc, jpegBytes)
+                                PDPageContentStream(outDoc, pdPage).use { stream ->
+                                    stream.drawImage(pdImage, 0f, 0f, ptW.toFloat(), ptH.toFloat())
+                                }
+                            } finally {
+                                if (!bitmap.isRecycled) bitmap.recycle()
+                            }
+                        }
+                    }
+                    outDoc.save(destFile)
+                } finally {
+                    outDoc.close()
+                }
+            }
+        }
+    }
+
+    private fun encodeBitmapWithinBudget(
+        source: Bitmap,
+        perPageBudget: Long,
+        startQuality: Int
+    ): ByteArray {
+        val baos = ByteArrayOutputStream()
+        var working = source
+        var ownsWorking = false
+        try {
+            var q = startQuality
+            while (q >= 22) {
+                baos.reset()
+                working.compress(Bitmap.CompressFormat.JPEG, q, baos)
+                if (baos.size() <= perPageBudget) {
+                    return baos.toByteArray()
+                }
+                q -= 10
+            }
+
+            var pass = 0
+            while (baos.size() > perPageBudget && pass < 3 && max(working.width, working.height) > 420) {
+                val nextW = (working.width * 0.76f).roundToInt().coerceAtLeast(240)
+                val nextH = (working.height * 0.76f).roundToInt().coerceAtLeast(240)
+                val scaled = Bitmap.createScaledBitmap(working, nextW, nextH, true)
+                if (ownsWorking && scaled !== working && !working.isRecycled) {
+                    working.recycle()
+                }
+                working = scaled
+                ownsWorking = scaled !== source
+
+                for (tryQ in intArrayOf(34, 24, 18)) {
+                    baos.reset()
+                    working.compress(Bitmap.CompressFormat.JPEG, tryQ, baos)
+                    if (baos.size() <= perPageBudget) {
+                        return baos.toByteArray()
+                    }
+                }
+                pass++
+            }
+            return baos.toByteArray()
+        } finally {
+            if (ownsWorking && !working.isRecycled) {
+                working.recycle()
+            }
+        }
     }
 
     suspend fun lockPdf(

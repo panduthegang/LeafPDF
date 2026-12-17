@@ -17,7 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
@@ -53,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,9 +70,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.AppThemeMode
 import com.example.data.LibraryFileItem
 import com.example.data.SelectedPdfItem
 import com.example.data.StudioTool
+import com.example.ui.LeafPdfUiState
 import com.example.ui.LeafPdfViewModel
 import com.example.ui.components.FloatingPillBottomBar
 import com.example.ui.components.SageBackdrop
@@ -80,15 +84,8 @@ import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudioScreen
 import com.example.ui.screens.ToolWorkspaceScreen
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.ForestEmerald
 import com.example.ui.theme.LeafPdfTheme
-import com.example.ui.theme.MintBadgeBg
-import com.example.ui.theme.MintBadgeInk
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SoftPillSurface
-import com.example.ui.theme.SubtleBorder
+import com.example.ui.theme.LeafTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -96,22 +93,43 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            )
-        )
         if (savedInstanceState == null) {
             handleShareIntent(intent)
         }
         setContent {
-            LeafPdfTheme {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val themeMode = state.preferences.themeMode
+            val isDark = when (themeMode) {
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+
+            DisposableEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    },
+                    navigationBarStyle = if (isDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                )
+                onDispose {}
+            }
+
+            LeafPdfTheme(themeMode = themeMode) {
                 LeafPdfAppRoot(
+                    state = state,
                     viewModel = viewModel,
                     onLaunchShare = { shareIntent ->
                         startActivity(Intent.createChooser(shareIntent, "Share file"))
@@ -169,10 +187,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LeafPdfAppRoot(
+    state: LeafPdfUiState,
     viewModel: LeafPdfViewModel,
     onLaunchShare: (Intent) -> Unit
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showSplash by remember { mutableStateOf(true) }
     var pendingSaveItem by remember { mutableStateOf<LibraryFileItem?>(null) }
@@ -258,6 +276,7 @@ private fun LeafPdfAppRoot(
 
                         else -> SettingsScreen(
                             state = state,
+                            onSetThemeMode = viewModel::setThemeMode,
                             onSetDefaultPageSize = viewModel::setDefaultPageSize,
                             onSetDefaultMargin = viewModel::setDefaultMargin,
                             onSetDefaultQuality = viewModel::setDefaultQuality,
@@ -307,6 +326,7 @@ private fun LeafPdfAppRoot(
                         onShare = handleShare,
                         onSaveAs = handleSaveAs,
                         onExtractPdfImages = viewModel::sendToPdfToImages,
+                        onCompressPdf = viewModel::sendToCompressPdf,
                         onProtectPdf = viewModel::sendToProtectPdf,
                         onConvertImage = viewModel::sendToFormatConverter,
                         onDelete = viewModel::deleteFile
@@ -339,12 +359,13 @@ private fun SharedPdfRouteDialog(
     onRouteTo: (StudioTool) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LeafTheme.colors
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(26.dp),
-            color = PureWhite,
-            border = BorderStroke(1.dp, SubtleBorder),
-            shadowElevation = 8.dp
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shadowElevation = if (ext.isDark) 0.dp else 8.dp
         ) {
             Column(
                 modifier = Modifier
@@ -353,12 +374,12 @@ private fun SharedPdfRouteDialog(
             ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = MintBadgeBg
+                    color = ext.mintBadgeBg
                 ) {
                     Text(
                         text = "Shared PDF Received",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MintBadgeInk,
+                        color = ext.mintBadgeInk,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -368,7 +389,7 @@ private fun SharedPdfRouteDialog(
                 Text(
                     text = pdf.displayName,
                     style = MaterialTheme.typography.titleLarge,
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -376,15 +397,24 @@ private fun SharedPdfRouteDialog(
                 Text(
                     text = "${pdf.pageCount} page(s) • ${formatFileSize(pdf.sizeBytes)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
                 ShareRouteOptionButton(
+                    title = "Compress PDF (1–2 MB)",
+                    subtitle = "Shrink size offline for uploads",
+                    icon = Icons.Filled.Compress,
+                    isPrimary = true,
+                    testTag = "share_route_compress_pdf",
+                    onClick = { onRouteTo(StudioTool.COMPRESS_PDF) }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                ShareRouteOptionButton(
                     title = "Lock with Password",
                     subtitle = "Encrypt and restrict printing",
                     icon = Icons.Filled.Lock,
-                    isPrimary = true,
+                    isPrimary = false,
                     testTag = "share_route_protect_pdf",
                     onClick = { onRouteTo(StudioTool.PROTECT_PDF) }
                 )
@@ -417,7 +447,7 @@ private fun SharedPdfRouteDialog(
                     Text(
                         text = "Cancel",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MutedGray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -439,8 +469,8 @@ private fun ShareRouteOptionButton(
             onClick = onClick,
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = ForestEmerald,
-                contentColor = PureWhite
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = Color.White
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -457,14 +487,14 @@ private fun ShareRouteOptionButton(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = PureWhite,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = PureWhite.copy(alpha = 0.85f),
+                    color = Color.White.copy(alpha = 0.85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -474,8 +504,8 @@ private fun ShareRouteOptionButton(
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(18.dp),
-            color = SoftPillSurface,
-            border = BorderStroke(1.dp, SubtleBorder),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
@@ -488,7 +518,7 @@ private fun ShareRouteOptionButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = ForestEmerald,
+                    tint = LeafTheme.colors.mintBadgeInk,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -496,14 +526,14 @@ private fun ShareRouteOptionButton(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MutedGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -523,15 +553,15 @@ private fun StartupSplashOverlay() {
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = ForestEmerald,
-                shadowElevation = 6.dp,
+                color = MaterialTheme.colorScheme.secondary,
+                shadowElevation = if (LeafTheme.colors.isDark) 0.dp else 6.dp,
                 modifier = Modifier.size(76.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Filled.PictureAsPdf,
                         contentDescription = null,
-                        tint = PureWhite,
+                        tint = Color.White,
                         modifier = Modifier.size(36.dp)
                     )
                 }
@@ -540,13 +570,13 @@ private fun StartupSplashOverlay() {
             Text(
                 text = "LeafPDF",
                 style = MaterialTheme.typography.headlineMedium,
-                color = CharcoalInk
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Offline PDF & Image Studio",
                 style = MaterialTheme.typography.bodySmall,
-                color = MutedGray
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

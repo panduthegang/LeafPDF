@@ -62,16 +62,7 @@ import com.example.ui.ToolResult
 import com.example.ui.components.EditorialCardShell
 import com.example.ui.components.PillChip
 import com.example.ui.formatFileSize
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.CoralBadgeBg
-import com.example.ui.theme.ErrorCoral
-import com.example.ui.theme.MintBadgeBg
-import com.example.ui.theme.MintBadgeInk
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SageGlowAccent
-import com.example.ui.theme.SoftPillSurface
-import com.example.ui.theme.SubtleBorder
+import com.example.ui.theme.LeafTheme
 
 @Composable
 fun SelectedImageRowCard(
@@ -120,7 +111,7 @@ fun SelectedImageRowCard(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(SoftPillSurface)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .graphicsLayer {
                             if (item.rotationDegrees != 0) {
                                 rotationZ = item.rotationDegrees.toFloat()
@@ -129,7 +120,7 @@ fun SelectedImageRowCard(
                 )
                 Surface(
                     shape = CircleShape,
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(4.dp)
@@ -137,7 +128,7 @@ fun SelectedImageRowCard(
                     Text(
                         text = "${index + 1}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = PureWhite,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -149,7 +140,7 @@ fun SelectedImageRowCard(
                 Text(
                     text = if (showReorderAndRotate) "Page ${index + 1}" else item.displayName,
                     style = MaterialTheme.typography.titleSmall,
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -157,7 +148,7 @@ fun SelectedImageRowCard(
                 Text(
                     text = detailLabel,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -167,7 +158,7 @@ fun SelectedImageRowCard(
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = "Remove image",
-                    tint = MutedGray,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
             }
@@ -212,11 +203,13 @@ private fun CompactCardActionPill(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val activeInk = MaterialTheme.colorScheme.onSurface
+    val disabledInk = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(50),
-        color = SoftPillSurface,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .height(36.dp)
@@ -229,13 +222,13 @@ private fun CompactCardActionPill(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (enabled) CharcoalInk else MutedGray.copy(alpha = 0.4f),
+                tint = if (enabled) activeInk else disabledInk,
                 modifier = Modifier.size(16.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (enabled) CharcoalInk else MutedGray.copy(alpha = 0.4f),
+                color = if (enabled) activeInk else disabledInk,
                 maxLines = 1,
                 softWrap = false
             )
@@ -252,6 +245,7 @@ fun SelectedPdfRowCard(
     onMoveByDelta: (Int, Int) -> Unit,
     onRemoveId: (String) -> Unit
 ) {
+    val ext = LeafTheme.colors
     val detailLabel = remember(item.sizeBytes, item.isEncrypted, item.pageCount) {
         val sizePart = if (item.sizeBytes > 0) " • ${formatFileSize(item.sizeBytes)}" else ""
         val pageOrLock = if (item.isEncrypted) "Locked PDF" else "${item.pageCount} page(s)"
@@ -275,13 +269,13 @@ fun SelectedPdfRowCard(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(CoralBadgeBg),
+                    .background(ext.coralBadgeBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.PictureAsPdf,
                     contentDescription = null,
-                    tint = ErrorCoral,
+                    tint = ext.coralBadgeInk,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -290,7 +284,7 @@ fun SelectedPdfRowCard(
                 Text(
                     text = item.displayName,
                     style = MaterialTheme.typography.titleSmall,
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -298,7 +292,7 @@ fun SelectedPdfRowCard(
                 Text(
                     text = detailLabel,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (allowReorder && total > 1) {
@@ -306,7 +300,11 @@ fun SelectedPdfRowCard(
                     Icon(
                         imageVector = Icons.Filled.ArrowUpward,
                         contentDescription = "Move PDF up",
-                        tint = if (index > 0) CharcoalInk else MutedGray.copy(alpha = 0.35f),
+                        tint = if (index > 0) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        },
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -314,7 +312,11 @@ fun SelectedPdfRowCard(
                     Icon(
                         imageVector = Icons.Filled.ArrowDownward,
                         contentDescription = "Move PDF down",
-                        tint = if (index < total - 1) CharcoalInk else MutedGray.copy(alpha = 0.35f),
+                        tint = if (index < total - 1) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        },
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -323,7 +325,7 @@ fun SelectedPdfRowCard(
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = "Remove PDF",
-                    tint = MutedGray,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
             }
@@ -339,19 +341,26 @@ fun LeafTextField(
     placeholder: String,
     modifier: Modifier = Modifier
 ) {
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val container = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, style = MaterialTheme.typography.bodySmall) },
-        placeholder = { Text(placeholder, color = MutedGray) },
+        placeholder = { Text(placeholder, color = muted) },
         singleLine = true,
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CharcoalInk,
-            unfocusedBorderColor = SubtleBorder,
-            focusedContainerColor = SoftPillSurface.copy(alpha = 0.45f),
-            unfocusedContainerColor = SoftPillSurface.copy(alpha = 0.45f),
-            cursorColor = CharcoalInk
+            focusedTextColor = onSurface,
+            unfocusedTextColor = onSurface,
+            focusedLabelColor = onSurface,
+            unfocusedLabelColor = muted,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            focusedContainerColor = container,
+            unfocusedContainerColor = container,
+            cursorColor = MaterialTheme.colorScheme.primary
         ),
         modifier = modifier.fillMaxWidth()
     )
@@ -364,7 +373,7 @@ fun ProcessingBanner(progress: ProcessingProgress) {
         Text(
             text = progress.label,
             style = MaterialTheme.typography.titleSmall,
-            color = CharcoalInk
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(10.dp))
         val fraction = if (progress.total > 0) {
@@ -372,8 +381,8 @@ fun ProcessingBanner(progress: ProcessingProgress) {
         } else 0f
         LinearProgressIndicator(
             progress = { fraction },
-            color = CharcoalInk,
-            trackColor = SoftPillSurface,
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
@@ -389,6 +398,7 @@ fun ToolResultCard(
     onShare: (LibraryFileItem) -> Unit,
     onSaveAs: (LibraryFileItem) -> Unit
 ) {
+    val ext = LeafTheme.colors
     EditorialCardShell(
         onClick = null,
         elevated = true,
@@ -400,13 +410,13 @@ fun ToolResultCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(MintBadgeBg),
+                    .background(ext.mintBadgeBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = MintBadgeInk,
+                    tint = ext.mintBadgeInk,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -415,12 +425,12 @@ fun ToolResultCard(
                 Text(
                     text = result.title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = CharcoalInk
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = result.summary,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -430,7 +440,7 @@ fun ToolResultCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MintBadgeBg,
+                    color = ext.mintBadgeBg,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -441,12 +451,12 @@ fun ToolResultCard(
                         Text(
                             text = "${formatFileSize(comp.originalBytes)} → ${formatFileSize(comp.outputBytes)}",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MintBadgeInk
+                            color = ext.mintBadgeInk
                         )
                         Text(
                             text = if (comp.savedPercent > 0) "${comp.savedPercent}% smaller" else "Optimized",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MintBadgeInk
+                            color = ext.mintBadgeInk
                         )
                     }
                 }
@@ -464,8 +474,8 @@ fun ToolResultCard(
                     onClick = { onPreview(primary) },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = CharcoalInk,
-                        contentColor = PureWhite
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
@@ -479,21 +489,37 @@ fun ToolResultCard(
                 OutlinedButton(
                     onClick = { onShare(primary) },
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, SubtleBorder),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Share, contentDescription = null, tint = CharcoalInk, modifier = Modifier.size(17.dp))
+                    Icon(
+                        Icons.Filled.Share,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(17.dp)
+                    )
                     Spacer(Modifier.width(6.dp))
-                    Text("Share", style = MaterialTheme.typography.labelLarge, color = CharcoalInk, maxLines = 1, softWrap = false)
+                    Text(
+                        "Share",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
                 OutlinedButton(
                     onClick = { onSaveAs(primary) },
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, SubtleBorder),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Filled.Download, contentDescription = "Save As", tint = CharcoalInk, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Filled.Download,
+                        contentDescription = "Save As",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }
@@ -503,7 +529,7 @@ fun ToolResultCard(
             Text(
                 text = "All ${result.createdItems.size} created files are saved in your Library tab.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MutedGray
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -522,7 +548,7 @@ fun <T> ChipGroupSection(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = CharcoalInk
+            color = MaterialTheme.colorScheme.onSurface
         )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -545,18 +571,19 @@ fun LibraryPdfQuickPicker(
     onPickLibraryPdf: (LibraryFileItem) -> Unit
 ) {
     if (pdfs.isEmpty()) return
+    val ext = LeafTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "Or pick from your LeafPDF Library",
             style = MaterialTheme.typography.labelLarge,
-            color = MutedGray
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         pdfs.take(5).forEach { pdf ->
             Surface(
                 onClick = { onPickLibraryPdf(pdf) },
                 shape = RoundedCornerShape(16.dp),
-                color = PureWhite,
-                border = BorderStroke(0.85.dp, SageGlowAccent)
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(0.85.dp, ext.sageGlowAccent)
             ) {
                 Row(
                     modifier = Modifier
@@ -567,14 +594,14 @@ fun LibraryPdfQuickPicker(
                     Icon(
                         imageVector = Icons.Filled.PictureAsPdf,
                         contentDescription = null,
-                        tint = ErrorCoral,
+                        tint = ext.coralBadgeInk,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = pdf.name,
                         style = MaterialTheme.typography.titleSmall,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -583,7 +610,7 @@ fun LibraryPdfQuickPicker(
                     Text(
                         text = if (pdf.isEncrypted) "Locked" else "${pdf.pageCount} pg",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MutedGray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -16,6 +16,7 @@ private val Context.leafPrefsDataStore: DataStore<Preferences> by preferencesDat
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val DEFAULT_PAGE_SIZE = stringPreferencesKey("default_page_size")
         val DEFAULT_MARGIN = stringPreferencesKey("default_margin")
         val DEFAULT_QUALITY = intPreferencesKey("default_quality")
@@ -23,6 +24,10 @@ class PreferencesRepository(private val context: Context) {
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.leafPrefsDataStore.data.map { prefs ->
+        val themeMode = prefs[Keys.THEME_MODE]?.let { name ->
+            AppThemeMode.entries.firstOrNull { it.name == name }
+        } ?: AppThemeMode.SYSTEM
+
         val pageSize = prefs[Keys.DEFAULT_PAGE_SIZE]?.let { name ->
             PdfPageSize.entries.firstOrNull { it.name == name }
         } ?: PdfPageSize.A4
@@ -35,11 +40,16 @@ class PreferencesRepository(private val context: Context) {
         val autoExport = prefs[Keys.AUTO_EXPORT] ?: true
 
         UserPreferences(
+            themeMode = themeMode,
             defaultPageSize = pageSize,
             defaultMargin = margin,
             defaultQuality = quality,
             autoExportToDeviceFolders = autoExport
         )
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.leafPrefsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setDefaultPageSize(size: PdfPageSize) {

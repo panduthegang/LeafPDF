@@ -47,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.AlphaFillColor
 import com.example.data.ImageOutputFormat
 import com.example.data.LibraryFileItem
+import com.example.data.PdfCompressionPreset
 import com.example.data.PdfMargin
 import com.example.data.PdfPageSize
 import com.example.data.PdfSecurityMode
@@ -74,12 +76,7 @@ import com.example.ui.LeafPdfViewModel
 import com.example.ui.components.EditorialCardShell
 import com.example.ui.components.HeaderCircleButton
 import com.example.ui.components.PillChip
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SageGlowAccent
-import com.example.ui.theme.SoftPillSurface
-import com.example.ui.theme.SubtleBorder
+import com.example.ui.theme.LeafTheme
 import kotlin.math.roundToInt
 
 @Composable
@@ -170,12 +167,12 @@ fun ToolWorkspaceScreen(
                         Text(
                             text = tool.title,
                             style = MaterialTheme.typography.headlineMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = tool.subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MutedGray
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if ((isImageTool && state.selectedImages.isNotEmpty()) ||
@@ -201,7 +198,7 @@ fun ToolWorkspaceScreen(
                         Text(
                             text = if (hasItems) "${state.selectedImages.size} Photo(s) Ready" else "Select Photos",
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -211,7 +208,7 @@ fun ToolWorkspaceScreen(
                                 "Pick photos from gallery or capture a fresh photo with camera."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MutedGray
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(
@@ -226,8 +223,8 @@ fun ToolWorkspaceScreen(
                                 },
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = CharcoalInk,
-                                    contentColor = PureWhite
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                                 modifier = Modifier
@@ -255,7 +252,7 @@ fun ToolWorkspaceScreen(
                                     cameraLauncher.launch(uri)
                                 },
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, SubtleBorder),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .height(48.dp)
@@ -264,14 +261,14 @@ fun ToolWorkspaceScreen(
                                 Icon(
                                     imageVector = Icons.Filled.CameraAlt,
                                     contentDescription = null,
-                                    tint = CharcoalInk,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Camera",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = CharcoalInk,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -289,21 +286,23 @@ fun ToolWorkspaceScreen(
                         Text(
                             text = when (tool) {
                                 StudioTool.MERGE_PDFS -> "Select 2+ PDFs to Merge"
+                                StudioTool.COMPRESS_PDF -> "Select a PDF to Compress"
                                 StudioTool.PROTECT_PDF -> "Select a PDF to Lock or Unlock"
                                 else -> "Select a PDF Document"
                             },
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = when (tool) {
                                 StudioTool.MERGE_PDFS -> "Choose PDFs from device storage or your LeafPDF Library."
+                                StudioTool.COMPRESS_PDF -> "Shrink large PDFs offline down to 1–2 MB for forms and sharing."
                                 StudioTool.PROTECT_PDF -> "Encrypt any PDF with a password, or unlock a password-protected PDF."
                                 else -> "Every page will be extracted into crisp offline images."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MutedGray
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedButton(
@@ -315,7 +314,7 @@ fun ToolWorkspaceScreen(
                                 }
                             },
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, SubtleBorder),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -324,14 +323,14 @@ fun ToolWorkspaceScreen(
                             Icon(
                                 imageVector = Icons.Filled.FileOpen,
                                 contentDescription = null,
-                                tint = CharcoalInk,
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(19.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (isMulti) "Browse Device PDFs" else "Choose PDF from Files",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = CharcoalInk
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
@@ -405,7 +404,8 @@ fun ToolWorkspaceScreen(
                     StudioTool.IMAGES_TO_PDF,
                     StudioTool.FORMAT_CONVERTER,
                     StudioTool.COMPRESS_IMAGE -> state.selectedImages.isNotEmpty()
-                    StudioTool.PDF_TO_IMAGES -> state.selectedPdfs.isNotEmpty()
+                    StudioTool.PDF_TO_IMAGES,
+                    StudioTool.COMPRESS_PDF -> state.selectedPdfs.isNotEmpty()
                     StudioTool.MERGE_PDFS -> state.selectedPdfs.size >= 2
                     StudioTool.PROTECT_PDF -> state.selectedPdfs.isNotEmpty() &&
                         state.pdfPassword.isNotBlank() &&
@@ -419,6 +419,7 @@ fun ToolWorkspaceScreen(
                     StudioTool.PDF_TO_IMAGES -> "Extract All Pages"
                     StudioTool.COMPRESS_IMAGE -> "Optimize Images"
                     StudioTool.MERGE_PDFS -> "Merge ${state.selectedPdfs.size} PDFs"
+                    StudioTool.COMPRESS_PDF -> "Compress PDF (${state.compressPdfPreset.label})"
                     StudioTool.PROTECT_PDF -> if (state.pdfSecurityMode == PdfSecurityMode.LOCK) {
                         "Lock PDF with Password"
                     } else {
@@ -434,16 +435,17 @@ fun ToolWorkspaceScreen(
                             StudioTool.PDF_TO_IMAGES -> viewModel.runExtractPdfToImages()
                             StudioTool.COMPRESS_IMAGE -> viewModel.runCompressImages()
                             StudioTool.MERGE_PDFS -> viewModel.runMergePdfs()
+                            StudioTool.COMPRESS_PDF -> viewModel.runCompressPdf()
                             StudioTool.PROTECT_PDF -> viewModel.runProtectPdf()
                         }
                     },
                     enabled = canRun,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = CharcoalInk,
-                        contentColor = PureWhite,
-                        disabledContainerColor = SoftPillSurface,
-                        disabledContentColor = MutedGray
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -464,6 +466,7 @@ private fun ToolOptionsCard(
     state: LeafPdfUiState,
     viewModel: LeafPdfViewModel
 ) {
+    val ext = LeafTheme.colors
     EditorialCardShell(onClick = null) {
         when (tool) {
             StudioTool.IMAGES_TO_PDF -> {
@@ -594,7 +597,45 @@ private fun ToolOptionsCard(
                         "Ready to combine ${state.selectedPdfs.size} PDFs ($totalPages total pages)."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            StudioTool.COMPRESS_PDF -> {
+                ChipGroupSection(
+                    title = "Compression Target",
+                    items = PdfCompressionPreset.entries,
+                    selected = state.compressPdfPreset,
+                    labelOf = { it.label },
+                    onSelect = viewModel::updateCompressPdfPreset
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ext.mintBadgeBg,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val hint = when (state.compressPdfPreset) {
+                        PdfCompressionPreset.BALANCED ->
+                            "Recompresses embedded images & keeps selectable PDF text intact."
+                        PdfCompressionPreset.UNDER_2MB ->
+                            "Targets ≤ 2.0 MB for forms & portals. Auto-optimizes heavy pages to hit target."
+                        PdfCompressionPreset.UNDER_1MB ->
+                            "Maximum shrink ≤ 1.0 MB for strict upload limits while preserving readability."
+                    }
+                    Text(
+                        text = "${state.compressPdfPreset.subtitle}: $hint",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.mintBadgeInk,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                LeafTextField(
+                    value = state.compressPdfOutputName,
+                    onValueChange = viewModel::updateCompressPdfOutputName,
+                    label = "Output Filename (optional)",
+                    placeholder = "Auto: <name>_compressed.pdf"
                 )
             }
 
@@ -630,7 +671,7 @@ private fun ToolOptionsCard(
                         Text(
                             text = "Passwords do not match",
                             style = MaterialTheme.typography.bodySmall,
-                            color = com.example.ui.theme.ErrorCoral
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -643,12 +684,12 @@ private fun ToolOptionsCard(
                             Text(
                                 text = "Allow Printing & Text Copy",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = CharcoalInk
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Recipients with password can print",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MutedGray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -656,11 +697,11 @@ private fun ToolOptionsCard(
                             checked = state.pdfAllowPrinting,
                             onCheckedChange = viewModel::updatePdfAllowPrinting,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = PureWhite,
-                                checkedTrackColor = CharcoalInk,
-                                uncheckedThumbColor = CharcoalInk,
-                                uncheckedTrackColor = SoftPillSurface,
-                                uncheckedBorderColor = SageGlowAccent
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                uncheckedBorderColor = ext.sageGlowAccent
                             )
                         )
                     }
@@ -698,7 +739,7 @@ private fun ImageToolQuickSwitcher(
         Text(
             text = "Use these photos with",
             style = MaterialTheme.typography.labelSmall,
-            color = MutedGray
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -723,11 +764,14 @@ private fun LeafPasswordField(
     placeholder: String
 ) {
     var visible by remember { mutableStateOf(false) }
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val container = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, style = MaterialTheme.typography.bodySmall) },
-        placeholder = { Text(placeholder, color = MutedGray) },
+        placeholder = { Text(placeholder, color = muted) },
         singleLine = true,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -736,17 +780,21 @@ private fun LeafPasswordField(
                 Icon(
                     imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                     contentDescription = if (visible) "Hide password" else "Show password",
-                    tint = MutedGray
+                    tint = muted
                 )
             }
         },
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CharcoalInk,
-            unfocusedBorderColor = SubtleBorder,
-            focusedContainerColor = SoftPillSurface.copy(alpha = 0.45f),
-            unfocusedContainerColor = SoftPillSurface.copy(alpha = 0.45f),
-            cursorColor = CharcoalInk
+            focusedTextColor = onSurface,
+            unfocusedTextColor = onSurface,
+            focusedLabelColor = onSurface,
+            unfocusedLabelColor = muted,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            focusedContainerColor = container,
+            unfocusedContainerColor = container,
+            cursorColor = MaterialTheme.colorScheme.primary
         ),
         modifier = Modifier.fillMaxWidth()
     )
@@ -765,17 +813,17 @@ private fun QualitySliderSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text = label, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
-            Text(text = "$value%", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+            Text(text = label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = "$value%", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         }
         Slider(
             value = value.toFloat(),
             onValueChange = { onValueChange(it.roundToInt()) },
             valueRange = min.toFloat()..max.toFloat(),
             colors = SliderDefaults.colors(
-                thumbColor = CharcoalInk,
-                activeTrackColor = CharcoalInk,
-                inactiveTrackColor = SoftPillSurface
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
             )
         )
     }
