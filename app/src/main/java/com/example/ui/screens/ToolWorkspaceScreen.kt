@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material3.Button
@@ -38,6 +40,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -72,10 +78,22 @@ fun ToolWorkspaceScreen(
         viewModel.closeTool()
     }
 
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+
     val multiImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50)
     ) { uris ->
         if (uris.isNotEmpty()) viewModel.addImagesFromUris(uris)
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val captured = pendingCameraUri
+        pendingCameraUri = null
+        if (success && captured != null) {
+            viewModel.addImagesFromUris(listOf(captured))
+        }
     }
 
     val singlePdfPicker = rememberLauncherForActivityResult(
@@ -163,40 +181,76 @@ fun ToolWorkspaceScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = if (tool == StudioTool.IMAGES_TO_PDF) {
-                                "Pick one or multiple images. Reorder or rotate pages below before exporting."
+                                "Pick photos from gallery or snap new pages with your camera."
                             } else {
-                                "Pick one or multiple images from your device gallery."
+                                "Pick photos from gallery or capture a fresh photo with camera."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedGray
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = {
-                                multiImagePicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CharcoalInk,
-                                contentColor = PureWhite
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("pick_images_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = if (hasItems) Icons.Filled.Add else Icons.Filled.AddPhotoAlternate,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (hasItems) "Add More Photos" else "Choose Photos",
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                            Button(
+                                onClick = {
+                                    multiImagePicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CharcoalInk,
+                                    contentColor = PureWhite
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("pick_images_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (hasItems) Icons.Filled.Add else Icons.Filled.AddPhotoAlternate,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (hasItems) "Gallery" else "Choose Photos",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val uri = viewModel.createCameraCaptureUri()
+                                    pendingCameraUri = uri
+                                    cameraLauncher.launch(uri)
+                                },
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, SubtleBorder),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("camera_capture_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CameraAlt,
+                                    contentDescription = null,
+                                    tint = CharcoalInk,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Camera",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = CharcoalInk,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     } else {
                         val isMulti = tool == StudioTool.MERGE_PDFS

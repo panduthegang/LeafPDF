@@ -623,6 +623,8 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun createCameraCaptureUri(): Uri = engine.createCameraCaptureUri()
+
     fun buildShareIntent(item: LibraryFileItem): Intent {
         val shareUri = engine.getShareUri(item.filePath)
         val mime = when {

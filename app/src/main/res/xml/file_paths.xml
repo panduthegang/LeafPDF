@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <files-path name="library_files" path="leafpdf_library/" />
     <cache-path name="shared_cache" path="shared/" />
+    <cache-path name="camera_cache" path="camera/" />
 </paths>

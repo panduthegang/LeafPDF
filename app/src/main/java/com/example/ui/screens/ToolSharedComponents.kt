@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,8 +83,8 @@ fun SelectedImageRowCard(
     EditorialCardShell(
         onClick = null,
         cornerRadius = 22.dp,
-        horizontalPadding = 12.dp,
-        verticalPadding = 10.dp
+        horizontalPadding = 14.dp,
+        verticalPadding = 12.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -95,7 +96,7 @@ fun SelectedImageRowCard(
                     contentDescription = item.displayName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(56.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(SoftPillSurface)
                         .rotate(item.rotationDegrees.toFloat())
@@ -120,50 +121,22 @@ fun SelectedImageRowCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.displayName,
+                    text = if (showReorderAndRotate) "Page ${index + 1}" else item.displayName,
                     style = MaterialTheme.typography.titleSmall,
                     color = CharcoalInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                val dims = if (item.width > 0 && item.height > 0) "${item.width}×${item.height}" else "Image"
-                val sizeLabel = if (item.sizeBytes > 0) " • ${formatFileSize(item.sizeBytes)}" else ""
-                val rotLabel = if (item.rotationDegrees != 0) " • ${item.rotationDegrees}°" else ""
+                val sizePart = if (item.sizeBytes > 0) formatFileSize(item.sizeBytes) else "Ready"
+                val rotPart = if (item.rotationDegrees != 0) " • Rotated ${item.rotationDegrees}°" else ""
                 Text(
-                    text = "$dims$sizeLabel$rotLabel",
+                    text = "$sizePart$rotPart",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedGray
+                    color = MutedGray,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            if (showReorderAndRotate) {
-                if (total > 1) {
-                    IconButton(onClick = onMoveUp, enabled = index > 0) {
-                        Icon(
-                            imageVector = Icons.Filled.ArrowUpward,
-                            contentDescription = "Move page up",
-                            tint = if (index > 0) CharcoalInk else MutedGray.copy(alpha = 0.35f),
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                    IconButton(onClick = onMoveDown, enabled = index < total - 1) {
-                        Icon(
-                            imageVector = Icons.Filled.ArrowDownward,
-                            contentDescription = "Move page down",
-                            tint = if (index < total - 1) CharcoalInk else MutedGray.copy(alpha = 0.35f),
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-                IconButton(onClick = onRotate) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.RotateRight,
-                        contentDescription = "Rotate 90 degrees",
-                        tint = CharcoalInk,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
             }
 
             IconButton(onClick = onRemove) {
@@ -174,6 +147,74 @@ fun SelectedImageRowCard(
                     modifier = Modifier.size(19.dp)
                 )
             }
+        }
+
+        if (showReorderAndRotate) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (total > 1) {
+                    CompactCardActionPill(
+                        icon = Icons.Filled.ArrowUpward,
+                        label = "Up",
+                        enabled = index > 0,
+                        onClick = onMoveUp
+                    )
+                    CompactCardActionPill(
+                        icon = Icons.Filled.ArrowDownward,
+                        label = "Down",
+                        enabled = index < total - 1,
+                        onClick = onMoveDown
+                    )
+                }
+                CompactCardActionPill(
+                    icon = Icons.AutoMirrored.Filled.RotateRight,
+                    label = "Rotate",
+                    enabled = true,
+                    onClick = onRotate
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactCardActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(50),
+        color = SoftPillSurface,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .height(36.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (enabled) CharcoalInk else MutedGray.copy(alpha = 0.4f),
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (enabled) CharcoalInk else MutedGray.copy(alpha = 0.4f),
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

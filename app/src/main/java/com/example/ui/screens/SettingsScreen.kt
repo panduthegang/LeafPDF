@@ -220,6 +220,10 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            item(key = "settings_developer_pill") {
+                DeveloperAttributionPill()
+            }
         }
     }
 }

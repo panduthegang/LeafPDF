@@ -464,6 +464,18 @@ class OfflineMediaEngine(private val context: Context) {
             } != null
         }
 
+    fun createCameraCaptureUri(): Uri {
+        val camDir = File(context.cacheDir, "camera").apply {
+            if (!exists()) mkdirs()
+        }
+        val photoFile = File(camDir, "capture_${System.currentTimeMillis()}.jpg")
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            photoFile
+        )
+    }
+
     fun getShareUri(filePath: String): Uri {
         val file = File(filePath)
         return FileProvider.getUriForFile(

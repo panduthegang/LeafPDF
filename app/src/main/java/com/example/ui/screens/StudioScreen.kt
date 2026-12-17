@@ -25,8 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesomeMotion
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
@@ -41,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -202,7 +206,7 @@ fun StudioScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Pick multiple images, reorder or rotate pages, pick A4 or US Letter sizing, and save straight to your device.",
+                        text = "Pick gallery photos or snap with your camera, reorder or rotate pages, pick A4 or US Letter sizing, and save offline.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = BodyInk
                     )
@@ -215,6 +219,10 @@ fun StudioScreen(
                         onMakePdf = { onOpenTool(StudioTool.IMAGES_TO_PDF) }
                     )
                 }
+            }
+
+            item(key = "developer_pill", contentType = "developer_pill") {
+                DeveloperAttributionPill()
             }
 
             item(key = "tools_section_label", contentType = "section_title") {
@@ -498,6 +506,66 @@ private fun RecentFileCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedGray
             )
+        }
+    }
+}
+
+@Composable
+fun DeveloperAttributionPill(modifier: Modifier = Modifier) {
+    val uriHandler = LocalUriHandler.current
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Surface(
+            onClick = { uriHandler.openUri("https://harshrathod-portfolio.vercel.app/") },
+            shape = RoundedCornerShape(50),
+            color = PureWhite,
+            border = androidx.compose.foundation.BorderStroke(0.85.dp, com.example.ui.theme.SubtleBorder),
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("developer_portfolio_pill")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(MintBadgeBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Code,
+                        contentDescription = null,
+                        tint = MintBadgeInk,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                Text(
+                    text = "Developed by ",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MutedGray,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = "Harsh Rathod",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = CharcoalInk,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = "Open Harsh Rathod portfolio",
+                    tint = MintBadgeInk,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }
