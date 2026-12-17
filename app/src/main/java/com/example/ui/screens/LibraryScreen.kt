@@ -1,0 +1,518 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.data.LibraryFileItem
+import com.example.data.LibraryFilter
+import com.example.data.LibrarySort
+import com.example.ui.LeafPdfUiState
+import com.example.ui.components.EditorialCardShell
+import com.example.ui.components.HeaderCircleButton
+import com.example.ui.components.LeafMenuItem
+import com.example.ui.components.LeafPopupMenu
+import com.example.ui.components.PillChip
+import com.example.ui.formatFileSize
+import com.example.ui.formatShortDate
+import com.example.ui.theme.CharcoalInk
+import com.example.ui.theme.CoralBadgeBg
+import com.example.ui.theme.ErrorCoral
+import com.example.ui.theme.MutedGray
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.SkyBadgeBg
+import com.example.ui.theme.SkyBadgeInk
+import com.example.ui.theme.SoftPillSurface
+import com.example.ui.theme.SubtleBorder
+import java.io.File
+
+@Composable
+fun LibraryScreen(
+    state: LeafPdfUiState,
+    onFilterChange: (LibraryFilter) -> Unit,
+    onSortChange: (LibrarySort) -> Unit,
+    onSearchChange: (String) -> Unit,
+    onPreviewItem: (LibraryFileItem) -> Unit,
+    onShareItem: (LibraryFileItem) -> Unit,
+    onSaveAsItem: (LibraryFileItem) -> Unit,
+    onRenameItem: (LibraryFileItem, String) -> Unit,
+    onDeleteItem: (LibraryFileItem) -> Unit,
+    onCreateFirstPdf: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<LibraryFileItem?>(null) }
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 112.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "library_header", contentType = "header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Library",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = CharcoalInk
+                        )
+                        Text(
+                            text = "${state.libraryFiles.size} saved • ${formatFileSize(state.totalStorageBytes)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MutedGray
+                        )
+                    }
+
+                    Box {
+                        HeaderCircleButton(
+                            icon = Icons.AutoMirrored.Filled.Sort,
+                            contentDescription = "Sort files",
+                            onClick = { sortMenuExpanded = true },
+                            modifier = Modifier.testTag("library_sort_button")
+                        )
+                        if (sortMenuExpanded) {
+                            LeafPopupMenu(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false }
+                            ) {
+                                LibrarySort.entries.forEach { sortOption ->
+                                    LeafMenuItem(
+                                        title = sortOption.label,
+                                        subtitle = sortOption.subtitle,
+                                        icon = Icons.Filled.SwapVert,
+                                        isActive = state.librarySort == sortOption,
+                                        onClick = {
+                                            onSortChange(sortOption)
+                                            sortMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "search_bar", contentType = "search") {
+                OutlinedTextField(
+                    value = state.librarySearchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Search PDFs and images...", color = MutedGray) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = MutedGray)
+                    },
+                    trailingIcon = {
+                        if (state.librarySearchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = MutedGray)
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(50),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = PureWhite,
+                        unfocusedContainerColor = PureWhite,
+                        focusedBorderColor = CharcoalInk,
+                        unfocusedBorderColor = SubtleBorder
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("library_search_input")
+                )
+            }
+
+            item(key = "filter_chips", contentType = "filters") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(LibraryFilter.entries, key = { it.name }) { filter ->
+                        PillChip(
+                            label = filter.label,
+                            selected = state.libraryFilter == filter,
+                            onClick = { onFilterChange(filter) },
+                            modifier = Modifier.testTag("filter_${filter.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            if (state.filteredLibraryFiles.isEmpty()) {
+                item(key = "library_empty", contentType = "empty") {
+                    EditorialCardShell(onClick = null, elevated = true) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(SoftPillSurface),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FolderOff,
+                                    contentDescription = null,
+                                    tint = MutedGray,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = if (state.libraryFiles.isEmpty()) {
+                                    "No saved files yet"
+                                } else {
+                                    "No matching files"
+                                },
+                                style = MaterialTheme.typography.titleLarge,
+                                color = CharcoalInk
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (state.libraryFiles.isEmpty()) {
+                                    "Create a PDF from photos or convert an image and it will appear right here offline."
+                                } else {
+                                    "Try clearing your search or switching the filter chip above."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MutedGray
+                            )
+                            if (state.libraryFiles.isEmpty()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(
+                                    onClick = onCreateFirstPdf,
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CharcoalInk,
+                                        contentColor = PureWhite
+                                    )
+                                ) {
+                                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Make Your First PDF", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(
+                    items = state.filteredLibraryFiles,
+                    key = { it.id },
+                    contentType = { if (it.isPdf) "pdf_item" else "image_item" }
+                ) { item ->
+                    LibraryFileCard(
+                        item = item,
+                        onPreview = { onPreviewItem(item) },
+                        onShare = { onShareItem(item) },
+                        onSaveAs = { onSaveAsItem(item) },
+                        onRequestRename = { renameTarget = item },
+                        onDelete = { onDeleteItem(item) }
+                    )
+                }
+            }
+        }
+    }
+
+    renameTarget?.let { item ->
+        RenameFileDialog(
+            currentName = item.name.substringBeforeLast('.'),
+            onDismiss = { renameTarget = null },
+            onConfirm = { newName ->
+                onRenameItem(item, newName)
+                renameTarget = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun LibraryFileCard(
+    item: LibraryFileItem,
+    onPreview: () -> Unit,
+    onShare: () -> Unit,
+    onSaveAs: () -> Unit,
+    onRequestRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    EditorialCardShell(
+        onClick = onPreview,
+        cornerRadius = 24.dp,
+        horizontalPadding = 14.dp,
+        verticalPadding = 14.dp,
+        modifier = Modifier.testTag("library_card_${item.name}")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (item.isPdf) {
+                Box(
+                    modifier = Modifier
+                        .size(62.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(CoralBadgeBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PictureAsPdf,
+                        contentDescription = "PDF document",
+                        tint = ErrorCoral,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            } else {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val request = remember(item.filePath) {
+                    coil.request.ImageRequest.Builder(context)
+                        .data(File(item.filePath))
+                        .size(320, 320)
+                        .precision(coil.size.Precision.INEXACT)
+                        .crossfade(false)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(62.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SoftPillSurface)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CharcoalInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (item.isPdf) CoralBadgeBg else SkyBadgeBg
+                    ) {
+                        Text(
+                            text = item.extension,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (item.isPdf) ErrorCoral else SkyBadgeInk,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    val detail = if (item.isPdf) {
+                        "${item.pageCount} pg • ${formatFileSize(item.sizeBytes)}"
+                    } else if (item.width > 0 && item.height > 0) {
+                        "${item.width}×${item.height} • ${formatFileSize(item.sizeBytes)}"
+                    } else {
+                        formatFileSize(item.sizeBytes)
+                    }
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedGray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = formatShortDate(item.createdAtMillis),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MutedGray
+                )
+            }
+
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "File options",
+                        tint = CharcoalInk,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                if (menuExpanded) {
+                    LeafPopupMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        LeafMenuItem(
+                            title = "Preview",
+                            icon = Icons.Filled.Visibility,
+                            onClick = {
+                                menuExpanded = false
+                                onPreview()
+                            }
+                        )
+                        LeafMenuItem(
+                            title = "Share",
+                            icon = Icons.Filled.Share,
+                            onClick = {
+                                menuExpanded = false
+                                onShare()
+                            }
+                        )
+                        LeafMenuItem(
+                            title = "Save Copy As...",
+                            icon = Icons.Filled.Download,
+                            onClick = {
+                                menuExpanded = false
+                                onSaveAs()
+                            }
+                        )
+                        LeafMenuItem(
+                            title = "Rename",
+                            icon = Icons.Filled.Edit,
+                            onClick = {
+                                menuExpanded = false
+                                onRequestRename()
+                            }
+                        )
+                        LeafMenuItem(
+                            title = "Delete",
+                            icon = Icons.Filled.Delete,
+                            tint = ErrorCoral,
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RenameFileDialog(
+    currentName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var text by remember(currentName) { mutableStateOf(currentName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PureWhite,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(text = "Rename File", style = MaterialTheme.typography.titleLarge, color = CharcoalInk)
+        },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CharcoalInk,
+                    unfocusedBorderColor = SubtleBorder
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(text) },
+                enabled = text.isNotBlank(),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CharcoalInk,
+                    contentColor = PureWhite
+                )
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = MutedGray)
+            }
+        }
+    )
+}

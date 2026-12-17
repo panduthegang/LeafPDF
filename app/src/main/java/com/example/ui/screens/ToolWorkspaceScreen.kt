@@ -1,0 +1,532 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.data.AlphaFillColor
+import com.example.data.ImageOutputFormat
+import com.example.data.LibraryFileItem
+import com.example.data.PdfMargin
+import com.example.data.PdfPageSize
+import com.example.data.StudioTool
+import com.example.ui.LeafPdfUiState
+import com.example.ui.LeafPdfViewModel
+import com.example.ui.components.EditorialCardShell
+import com.example.ui.components.HeaderCircleButton
+import com.example.ui.theme.CharcoalInk
+import com.example.ui.theme.MutedGray
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.SoftPillSurface
+import com.example.ui.theme.SubtleBorder
+import kotlin.math.roundToInt
+
+@Composable
+fun ToolWorkspaceScreen(
+    tool: StudioTool,
+    state: LeafPdfUiState,
+    viewModel: LeafPdfViewModel,
+    onShareItem: (LibraryFileItem) -> Unit,
+    onSaveAsItem: (LibraryFileItem) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(enabled = !state.progress.isProcessing) {
+        viewModel.closeTool()
+    }
+
+    val multiImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50)
+    ) { uris ->
+        if (uris.isNotEmpty()) viewModel.addImagesFromUris(uris)
+    }
+
+    val singlePdfPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.addPdfsFromUris(listOf(uri))
+    }
+
+    val multiPdfPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) viewModel.addPdfsFromUris(uris)
+    }
+
+    val isImageTool = tool == StudioTool.IMAGES_TO_PDF ||
+        tool == StudioTool.FORMAT_CONVERTER ||
+        tool == StudioTool.COMPRESS_IMAGE
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 12.dp,
+                bottom = 48.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item(key = "tool_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HeaderCircleButton(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = "Back to Studio",
+                        onClick = { if (!state.progress.isProcessing) viewModel.closeTool() },
+                        modifier = Modifier.testTag("tool_back_button")
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tool.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = CharcoalInk
+                        )
+                        Text(
+                            text = tool.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedGray
+                        )
+                    }
+                    if ((isImageTool && state.selectedImages.isNotEmpty()) ||
+                        (!isImageTool && state.selectedPdfs.isNotEmpty())
+                    ) {
+                        HeaderCircleButton(
+                            icon = Icons.Filled.DeleteSweep,
+                            contentDescription = "Clear selection",
+                            onClick = {
+                                if (!state.progress.isProcessing) {
+                                    viewModel.openTool(tool)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            item(key = "picker_card") {
+                EditorialCardShell(onClick = null) {
+                    if (isImageTool) {
+                        val hasItems = state.selectedImages.isNotEmpty()
+                        Text(
+                            text = if (hasItems) "${state.selectedImages.size} Photo(s) Ready" else "Select Photos",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CharcoalInk
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (tool == StudioTool.IMAGES_TO_PDF) {
+                                "Pick one or multiple images. Reorder or rotate pages below before exporting."
+                            } else {
+                                "Pick one or multiple images from your device gallery."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedGray
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                multiImagePicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CharcoalInk,
+                                contentColor = PureWhite
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("pick_images_button")
+                        ) {
+                            Icon(
+                                imageVector = if (hasItems) Icons.Filled.Add else Icons.Filled.AddPhotoAlternate,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (hasItems) "Add More Photos" else "Choose Photos",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    } else {
+                        val isMulti = tool == StudioTool.MERGE_PDFS
+                        Text(
+                            text = if (isMulti) "Select 2+ PDFs to Merge" else "Select a PDF Document",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CharcoalInk
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (isMulti) {
+                                "Choose PDFs from device storage or your LeafPDF Library."
+                            } else {
+                                "Every page will be extracted into crisp offline images."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedGray
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (isMulti) {
+                                    multiPdfPicker.launch(arrayOf("application/pdf"))
+                                } else {
+                                    singlePdfPicker.launch(arrayOf("application/pdf"))
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, SubtleBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("pick_pdf_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.FileOpen,
+                                contentDescription = null,
+                                tint = CharcoalInk,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isMulti) "Browse Device PDFs" else "Choose PDF from Files",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = CharcoalInk
+                            )
+                        }
+
+                        val libraryPdfs = state.libraryFiles.filter { it.isPdf }
+                        if (libraryPdfs.isNotEmpty() && (isMulti || state.selectedPdfs.isEmpty())) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            LibraryPdfQuickPicker(
+                                pdfs = libraryPdfs,
+                                onPickLibraryPdf = { viewModel.addLibraryPdfToTool(it) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isImageTool && state.selectedImages.isNotEmpty()) {
+                itemsIndexed(
+                    items = state.selectedImages,
+                    key = { _, item -> item.id }
+                ) { index, item ->
+                    SelectedImageRowCard(
+                        index = index,
+                        total = state.selectedImages.size,
+                        item = item,
+                        showReorderAndRotate = tool == StudioTool.IMAGES_TO_PDF,
+                        onMoveUp = { viewModel.moveSelectedImage(index, -1) },
+                        onMoveDown = { viewModel.moveSelectedImage(index, 1) },
+                        onRotate = { viewModel.rotateSelectedImage(item.id) },
+                        onRemove = { viewModel.removeSelectedImage(item.id) }
+                    )
+                }
+            }
+
+            if (!isImageTool && state.selectedPdfs.isNotEmpty()) {
+                itemsIndexed(
+                    items = state.selectedPdfs,
+                    key = { _, item -> item.id }
+                ) { index, item ->
+                    SelectedPdfRowCard(
+                        index = index,
+                        total = state.selectedPdfs.size,
+                        item = item,
+                        allowReorder = tool == StudioTool.MERGE_PDFS,
+                        onMoveUp = { viewModel.moveSelectedPdf(index, -1) },
+                        onMoveDown = { viewModel.moveSelectedPdf(index, 1) },
+                        onRemove = { viewModel.removeSelectedPdf(item.id) }
+                    )
+                }
+            }
+
+            item(key = "tool_options") {
+                ToolOptionsCard(tool = tool, state = state, viewModel = viewModel)
+            }
+
+            item(key = "processing_banner") {
+                ProcessingBanner(state.progress)
+            }
+
+            state.toolResult?.let { result ->
+                item(key = "tool_result") {
+                    ToolResultCard(
+                        result = result,
+                        onPreview = { viewModel.openPreview(it) },
+                        onShare = onShareItem,
+                        onSaveAs = onSaveAsItem
+                    )
+                }
+            }
+
+            item(key = "primary_execute_button") {
+                val canRun = when (tool) {
+                    StudioTool.IMAGES_TO_PDF,
+                    StudioTool.FORMAT_CONVERTER,
+                    StudioTool.COMPRESS_IMAGE -> state.selectedImages.isNotEmpty()
+                    StudioTool.PDF_TO_IMAGES -> state.selectedPdfs.isNotEmpty()
+                    StudioTool.MERGE_PDFS -> state.selectedPdfs.size >= 2
+                } && !state.progress.isProcessing
+
+                val ctaLabel = when (tool) {
+                    StudioTool.IMAGES_TO_PDF -> "Create PDF (${state.selectedImages.size} Page${if (state.selectedImages.size == 1) "" else "s"})"
+                    StudioTool.FORMAT_CONVERTER -> "Convert to ${state.convertFormat.label}"
+                    StudioTool.PDF_TO_IMAGES -> "Extract All Pages"
+                    StudioTool.COMPRESS_IMAGE -> "Optimize Images"
+                    StudioTool.MERGE_PDFS -> "Merge ${state.selectedPdfs.size} PDFs"
+                }
+
+                Button(
+                    onClick = {
+                        when (tool) {
+                            StudioTool.IMAGES_TO_PDF -> viewModel.runImagesToPdf()
+                            StudioTool.FORMAT_CONVERTER -> viewModel.runConvertImages()
+                            StudioTool.PDF_TO_IMAGES -> viewModel.runExtractPdfToImages()
+                            StudioTool.COMPRESS_IMAGE -> viewModel.runCompressImages()
+                            StudioTool.MERGE_PDFS -> viewModel.runMergePdfs()
+                        }
+                    },
+                    enabled = canRun,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CharcoalInk,
+                        contentColor = PureWhite,
+                        disabledContainerColor = SoftPillSurface,
+                        disabledContentColor = MutedGray
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .height(54.dp)
+                        .testTag("execute_tool_button")
+                ) {
+                    Text(text = ctaLabel, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolOptionsCard(
+    tool: StudioTool,
+    state: LeafPdfUiState,
+    viewModel: LeafPdfViewModel
+) {
+    EditorialCardShell(onClick = null) {
+        when (tool) {
+            StudioTool.IMAGES_TO_PDF -> {
+                LeafTextField(
+                    value = state.pdfOutputName,
+                    onValueChange = viewModel::updatePdfOutputName,
+                    label = "PDF Filename (optional)",
+                    placeholder = "e.g. Receipt_Scan_2026"
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                ChipGroupSection(
+                    title = "Page Size",
+                    items = PdfPageSize.entries,
+                    selected = state.pdfPageSize,
+                    labelOf = { it.label },
+                    onSelect = viewModel::updatePdfPageSize
+                )
+                if (state.pdfPageSize != PdfPageSize.FIT) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    ChipGroupSection(
+                        title = "Margins",
+                        items = PdfMargin.entries,
+                        selected = state.pdfMargin,
+                        labelOf = { it.label },
+                        onSelect = viewModel::updatePdfMargin
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                QualitySliderSection(
+                    label = "PDF Image Quality",
+                    value = state.pdfQuality,
+                    onValueChange = viewModel::updatePdfQuality
+                )
+            }
+
+            StudioTool.FORMAT_CONVERTER -> {
+                ChipGroupSection(
+                    title = "Target Format",
+                    items = ImageOutputFormat.entries,
+                    selected = state.convertFormat,
+                    labelOf = { it.label },
+                    onSelect = viewModel::updateConvertFormat
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                LeafTextField(
+                    value = state.convertBaseName,
+                    onValueChange = viewModel::updateConvertBaseName,
+                    label = "Custom Prefix (optional)",
+                    placeholder = "Keep original file names"
+                )
+                if (state.convertFormat != ImageOutputFormat.PNG) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    QualitySliderSection(
+                        label = "Output Quality",
+                        value = state.convertQuality,
+                        onValueChange = viewModel::updateConvertQuality
+                    )
+                }
+                if (state.convertFormat == ImageOutputFormat.JPG) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    ChipGroupSection(
+                        title = "Transparent Background Fill",
+                        items = AlphaFillColor.entries,
+                        selected = state.alphaFillColor,
+                        labelOf = { it.label },
+                        onSelect = viewModel::updateAlphaFillColor
+                    )
+                }
+            }
+
+            StudioTool.PDF_TO_IMAGES -> {
+                ChipGroupSection(
+                    title = "Output Image Format",
+                    items = listOf(ImageOutputFormat.PNG, ImageOutputFormat.JPG),
+                    selected = state.extractFormat,
+                    labelOf = { it.label },
+                    onSelect = viewModel::updateExtractFormat
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                ChipGroupSection(
+                    title = "Render Resolution",
+                    items = listOf(true, false),
+                    selected = state.extractHighDpi,
+                    labelOf = { if (it) "Crisp High DPI" else "Standard DPI" },
+                    onSelect = viewModel::updateExtractHighDpi
+                )
+            }
+
+            StudioTool.COMPRESS_IMAGE -> {
+                ChipGroupSection(
+                    title = "Resize Dimensions",
+                    items = listOf(100, 75, 50),
+                    selected = state.compressScalePercent,
+                    labelOf = { if (it == 100) "Original 100%" else "$it% Scale" },
+                    onSelect = viewModel::updateCompressScale
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                ChipGroupSection(
+                    title = "Output Format",
+                    items = listOf(ImageOutputFormat.JPG, ImageOutputFormat.WEBP),
+                    selected = state.compressFormat,
+                    labelOf = { it.label },
+                    onSelect = viewModel::updateCompressFormat
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                QualitySliderSection(
+                    label = "Compression Quality",
+                    value = state.compressQuality,
+                    min = 25,
+                    max = 95,
+                    onValueChange = viewModel::updateCompressQuality
+                )
+            }
+
+            StudioTool.MERGE_PDFS -> {
+                LeafTextField(
+                    value = state.mergeOutputName,
+                    onValueChange = viewModel::updateMergeOutputName,
+                    label = "Merged PDF Name (optional)",
+                    placeholder = "e.g. Combined_Portfolio"
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                val totalPages = state.selectedPdfs.sumOf { it.pageCount }
+                Text(
+                    text = if (state.selectedPdfs.size < 2) {
+                        "Pick at least 2 PDFs above to combine them."
+                    } else {
+                        "Ready to combine ${state.selectedPdfs.size} PDFs ($totalPages total pages)."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MutedGray
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualitySliderSection(
+    label: String,
+    value: Int,
+    min: Int = 40,
+    max: Int = 100,
+    onValueChange: (Int) -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+            Text(text = "$value%", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.roundToInt()) },
+            valueRange = min.toFloat()..max.toFloat(),
+            colors = SliderDefaults.colors(
+                thumbColor = CharcoalInk,
+                activeTrackColor = CharcoalInk,
+                inactiveTrackColor = SoftPillSurface
+            )
+        )
+    }
+}

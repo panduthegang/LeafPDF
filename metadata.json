@@ -1,0 +1,6 @@
+{
+  "name": "LeafPDF",
+  "description": "Offline PDF maker and image converter for turning photos into multi-page PDFs, converting JPG/PNG/WEBP, extracting PDF pages, compressing images, and merging PDFs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

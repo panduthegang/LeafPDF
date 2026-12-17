@@ -1,0 +1,150 @@
+package com.example.data
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import androidx.compose.runtime.Immutable
+
+@Immutable
+enum class PdfPageSize(val label: String, val subtitle: String, val widthPt: Int, val heightPt: Int) {
+    A4("A4", "210 × 297 mm", 595, 842),
+    LETTER("US Letter", "8.5 × 11 in", 612, 792),
+    FIT("Fit Image", "Original ratio", 0, 0)
+}
+
+@Immutable
+enum class PdfMargin(val label: String, val marginPt: Int) {
+    NONE("None", 0),
+    COMPACT("Compact", 18),
+    STANDARD("Standard", 36)
+}
+
+@Immutable
+enum class ImageOutputFormat(
+    val label: String,
+    val ext: String,
+    val mimeType: String
+) {
+    JPG("JPG", "jpg", "image/jpeg"),
+    PNG("PNG", "png", "image/png"),
+    WEBP("WEBP", "webp", "image/webp");
+
+    @Suppress("DEPRECATION")
+    fun toBitmapCompressFormat(): Bitmap.CompressFormat = when (this) {
+        JPG -> Bitmap.CompressFormat.JPEG
+        PNG -> Bitmap.CompressFormat.PNG
+        WEBP -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY
+        } else {
+            Bitmap.CompressFormat.WEBP
+        }
+    }
+}
+
+@Immutable
+enum class AlphaFillColor(val label: String, val argb: Int) {
+    WHITE("Pure White", android.graphics.Color.WHITE),
+    SAGE("Soft Sage", 0xFFEFF4EE.toInt()),
+    CHARCOAL("Charcoal", 0xFF111315.toInt())
+}
+
+@Immutable
+enum class StudioTool(
+    val title: String,
+    val subtitle: String,
+    val badge: String
+) {
+    IMAGES_TO_PDF(
+        title = "Images to PDF",
+        subtitle = "Combine single or multiple photos into a clean multi-page PDF",
+        badge = "PDF Maker"
+    ),
+    FORMAT_CONVERTER(
+        title = "JPG / PNG / WEBP",
+        subtitle = "Batch convert photo formats cleanly with background fill control",
+        badge = "Converter"
+    ),
+    PDF_TO_IMAGES(
+        title = "PDF to Images",
+        subtitle = "Extract every page of any PDF into crisp PNG or JPG pictures",
+        badge = "Extractor"
+    ),
+    COMPRESS_IMAGE(
+        title = "Compress & Resize",
+        subtitle = "Shrink image file sizes offline with live before-and-after savings",
+        badge = "Optimizer"
+    ),
+    MERGE_PDFS(
+        title = "Merge PDFs",
+        subtitle = "Reorder and join multiple PDF documents into one unified file",
+        badge = "Combiner"
+    )
+}
+
+@Immutable
+enum class LibraryFilter(val label: String) {
+    ALL("All Files"),
+    PDF("PDFs"),
+    IMAGE("Images")
+}
+
+@Immutable
+enum class LibrarySort(val label: String, val subtitle: String) {
+    NEWEST("Newest First", "Most recently created"),
+    LARGEST("Largest First", "Sorted by file size"),
+    NAME_AZ("Name A–Z", "Alphabetical order")
+}
+
+@Immutable
+data class SelectedImageItem(
+    val id: String,
+    val uri: Uri,
+    val displayName: String,
+    val width: Int,
+    val height: Int,
+    val sizeBytes: Long,
+    val rotationDegrees: Int = 0
+)
+
+@Immutable
+data class SelectedPdfItem(
+    val id: String,
+    val uri: Uri,
+    val displayName: String,
+    val pageCount: Int,
+    val sizeBytes: Long
+)
+
+@Immutable
+data class LibraryFileItem(
+    val id: String,
+    val filePath: String,
+    val name: String,
+    val isPdf: Boolean,
+    val extension: String,
+    val sizeBytes: Long,
+    val createdAtMillis: Long,
+    val pageCount: Int = 1,
+    val width: Int = 0,
+    val height: Int = 0
+)
+
+@Immutable
+data class UserPreferences(
+    val defaultPageSize: PdfPageSize = PdfPageSize.A4,
+    val defaultMargin: PdfMargin = PdfMargin.COMPACT,
+    val defaultQuality: Int = 85,
+    val autoExportToDeviceFolders: Boolean = true
+)
+
+@Immutable
+data class CompressionSummary(
+    val originalBytes: Long,
+    val outputBytes: Long,
+    val fileCount: Int
+) {
+    val savedPercent: Int
+        get() = if (originalBytes > 0 && outputBytes < originalBytes) {
+            (((originalBytes - outputBytes) * 100.0) / originalBytes).toInt().coerceIn(0, 99)
+        } else 0
+}

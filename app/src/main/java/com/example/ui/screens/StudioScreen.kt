@@ -1,0 +1,477 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.AutoAwesomeMotion
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.data.LibraryFileItem
+import com.example.data.StudioTool
+import com.example.ui.LeafPdfUiState
+import com.example.ui.components.EditorialCardShell
+import com.example.ui.components.HeaderCircleButton
+import com.example.ui.formatFileSize
+import com.example.ui.theme.AmberBadgeBg
+import com.example.ui.theme.AmberBadgeInk
+import com.example.ui.theme.BodyInk
+import com.example.ui.theme.CharcoalInk
+import com.example.ui.theme.CoralBadgeBg
+import com.example.ui.theme.ErrorCoral
+import com.example.ui.theme.MintBadgeBg
+import com.example.ui.theme.MintBadgeInk
+import com.example.ui.theme.MutedGray
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.SkyBadgeBg
+import com.example.ui.theme.SkyBadgeInk
+import com.example.ui.theme.SoftPillSurface
+import java.io.File
+
+@Composable
+fun StudioScreen(
+    state: LeafPdfUiState,
+    onOpenTool: (StudioTool) -> Unit,
+    onOpenLibraryTab: () -> Unit,
+    onPreviewItem: (LibraryFileItem) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 12.dp,
+                bottom = 112.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item(key = "studio_header", contentType = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MintBadgeBg
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.OfflinePin,
+                                        contentDescription = null,
+                                        tint = MintBadgeInk,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "100% OFFLINE STUDIO",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MintBadgeInk
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "LeafPDF",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = CharcoalInk
+                        )
+                        Text(
+                            text = "Create PDFs & convert images on-device",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MutedGray
+                        )
+                    }
+
+                    HeaderCircleButton(
+                        icon = Icons.Filled.FolderOpen,
+                        contentDescription = "Open Library",
+                        onClick = onOpenLibraryTab,
+                        modifier = Modifier.testTag("studio_library_shortcut")
+                    )
+                }
+            }
+
+            item(key = "hero_card", contentType = "hero") {
+                EditorialCardShell(
+                    onClick = { onOpenTool(StudioTool.IMAGES_TO_PDF) },
+                    elevated = true,
+                    modifier = Modifier.testTag("hero_images_to_pdf_card")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(152.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_studio_hero_1797492843214),
+                            contentDescription = "Create PDF from photos",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = CharcoalInk,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = "Most Used",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PureWhite,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = "Turn Photos into Multi-Page PDF",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = CharcoalInk
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Pick multiple images, reorder or rotate pages, pick A4 or US Letter sizing, and save straight to your device.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BodyInk
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatPill("${state.totalPdfsCount} PDFs")
+                            StatPill("${state.totalImagesCount} Images")
+                        }
+                        Button(
+                            onClick = { onOpenTool(StudioTool.IMAGES_TO_PDF) },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CharcoalInk,
+                                contentColor = PureWhite
+                            ),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                            modifier = Modifier.testTag("hero_create_pdf_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AddPhotoAlternate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Make PDF",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "tools_section_label", contentType = "section_title") {
+                Text(
+                    text = "Offline Tools",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = CharcoalInk,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            items(
+                items = StudioTool.entries,
+                key = { it.name },
+                contentType = { "tool_card" }
+            ) { tool ->
+                ToolActionCard(
+                    tool = tool,
+                    onClick = { onOpenTool(tool) }
+                )
+            }
+
+            if (state.libraryFiles.isNotEmpty()) {
+                item(key = "recent_header", contentType = "section_title") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recent Creations",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = CharcoalInk
+                        )
+                        Surface(
+                            onClick = onOpenLibraryTab,
+                            shape = RoundedCornerShape(50),
+                            color = PureWhite
+                        ) {
+                            Text(
+                                text = "See all",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = CharcoalInk,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                item(key = "recent_strip", contentType = "recent_row") {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(
+                            items = state.libraryFiles.take(8),
+                            key = { it.id }
+                        ) { file ->
+                            RecentFileCard(
+                                item = file,
+                                onClick = { onPreviewItem(file) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatPill(text: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = SoftPillSurface
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = CharcoalInk,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        )
+    }
+}
+
+@Composable
+private fun ToolActionCard(
+    tool: StudioTool,
+    onClick: () -> Unit
+) {
+    val (icon, badgeBg, badgeInk) = toolVisuals(tool)
+    EditorialCardShell(
+        onClick = onClick,
+        modifier = Modifier.testTag("tool_card_${tool.name.lowercase()}")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = badgeInk,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = tool.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CharcoalInk
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = badgeBg
+                    ) {
+                        Text(
+                            text = tool.badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeInk,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = tool.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MutedGray,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(SoftPillSurface),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Open ${tool.title}",
+                    tint = CharcoalInk,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentFileCard(
+    item: LibraryFileItem,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = PureWhite,
+        modifier = Modifier.width(156.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            if (item.isPdf) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(84.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CoralBadgeBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PictureAsPdf,
+                        contentDescription = null,
+                        tint = ErrorCoral,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+            } else {
+                AsyncImage(
+                    model = File(item.filePath),
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(84.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(SoftPillSurface)
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = CharcoalInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = if (item.isPdf) {
+                    "${item.pageCount} pg • ${formatFileSize(item.sizeBytes)}"
+                } else {
+                    "${item.extension} • ${formatFileSize(item.sizeBytes)}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MutedGray
+            )
+        }
+    }
+}
+
+private fun toolVisuals(tool: StudioTool): Triple<ImageVector, Color, Color> = when (tool) {
+    StudioTool.IMAGES_TO_PDF -> Triple(Icons.Filled.PictureAsPdf, MintBadgeBg, MintBadgeInk)
+    StudioTool.FORMAT_CONVERTER -> Triple(Icons.Filled.SwapHoriz, SkyBadgeBg, SkyBadgeInk)
+    StudioTool.PDF_TO_IMAGES -> Triple(Icons.Filled.Image, AmberBadgeBg, AmberBadgeInk)
+    StudioTool.COMPRESS_IMAGE -> Triple(Icons.Filled.Compress, MintBadgeBg, MintBadgeInk)
+    StudioTool.MERGE_PDFS -> Triple(Icons.Filled.MergeType, CoralBadgeBg, ErrorCoral)
+}

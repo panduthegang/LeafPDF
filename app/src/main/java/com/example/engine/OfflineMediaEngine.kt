@@ -1,0 +1,683 @@
+package com.example.engine
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
+import com.example.data.AlphaFillColor
+import com.example.data.ImageOutputFormat
+import com.example.data.LibraryFileItem
+import com.example.data.PdfMargin
+import com.example.data.PdfPageSize
+import com.example.data.SelectedImageItem
+import com.example.data.SelectedPdfItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+class OfflineMediaEngine(private val context: Context) {
+
+    private val libraryDir: File
+        get() = File(context.filesDir, "leafpdf_library").apply {
+            if (!exists()) mkdirs()
+        }
+
+    fun getLibraryDirectoryPath(): String = libraryDir.absolutePath
+
+    suspend fun inspectImageUri(uri: Uri): SelectedImageItem? = withContext(Dispatchers.IO) {
+        val (name, size) = queryDisplayNameAndSize(uri)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        val exifRotation = readExifRotation(uri)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) return@withContext null
+
+        val swap = exifRotation == 90 || exifRotation == 270
+        SelectedImageItem(
+            id = UUID.randomUUID().toString(),
+            uri = uri,
+            displayName = name ?: "Image_${System.currentTimeMillis() % 10000}",
+            width = if (swap) rawH else rawW,
+            height = if (swap) rawW else rawH,
+            sizeBytes = size,
+            rotationDegrees = 0
+        )
+    }
+
+    suspend fun inspectPdfUri(uri: Uri): SelectedPdfItem? = withContext(Dispatchers.IO) {
+        val (name, size) = queryDisplayNameAndSize(uri)
+        val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return@withContext null
+        val pageCount = pfd.use { descriptor ->
+            PdfRenderer(descriptor).use { renderer -> renderer.pageCount }
+        }
+        if (pageCount <= 0) return@withContext null
+        SelectedPdfItem(
+            id = UUID.randomUUID().toString(),
+            uri = uri,
+            displayName = name ?: "Document_${System.currentTimeMillis() % 10000}.pdf",
+            pageCount = pageCount,
+            sizeBytes = size
+        )
+    }
+
+    suspend fun createPdfFromImages(
+        images: List<SelectedImageItem>,
+        outputName: String,
+        pageSize: PdfPageSize,
+        margin: PdfMargin,
+        quality: Int,
+        autoExport: Boolean,
+        onProgress: (Int, Int) -> Unit
+    ): LibraryFileItem = withContext(Dispatchers.IO) {
+        require(images.isNotEmpty()) { "Select at least one image." }
+
+        val cleanBase = sanitizeBaseName(outputName, "LeafPDF_${timestampStamp()}")
+        val outFile = uniqueTargetFile("$cleanBase.pdf")
+        val maxRenderEdge = when {
+            quality >= 90 -> 2400
+            quality >= 70 -> 1800
+            else -> 1300
+        }
+
+        val pdfDocument = PdfDocument()
+        try {
+            images.forEachIndexed { index, item ->
+                onProgress(index + 1, images.size)
+                val decoded = decodeRotatedBitmap(
+                    uri = item.uri,
+                    maxDimension = maxRenderEdge,
+                    extraRotationDegrees = item.rotationDegrees
+                ) ?: throw IllegalStateException("Unable to decode ${item.displayName}")
+
+                val workingBitmap = if (quality < 98) {
+                    recompressJpegForPdf(decoded, quality).also {
+                        if (it !== decoded) decoded.recycle()
+                    }
+                } else {
+                    decoded
+                }
+
+                try {
+                    val (pageWidth, pageHeight) = if (pageSize == PdfPageSize.FIT) {
+                        val w = workingBitmap.width.coerceAtLeast(200)
+                        val h = workingBitmap.height.coerceAtLeast(200)
+                        val scale = min(1400f / max(w, h), 1f)
+                        (w * scale).roundToInt().coerceAtLeast(200) to
+                            (h * scale).roundToInt().coerceAtLeast(200)
+                    } else {
+                        pageSize.widthPt to pageSize.heightPt
+                    }
+
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create()
+                    val page = pdfDocument.startPage(pageInfo)
+                    val canvas = page.canvas
+                    canvas.drawColor(android.graphics.Color.WHITE)
+
+                    val m = if (pageSize == PdfPageSize.FIT) 0f else margin.marginPt.toFloat()
+                    val availW = (pageWidth - 2f * m).coerceAtLeast(10f)
+                    val availH = (pageHeight - 2f * m).coerceAtLeast(10f)
+
+                    val bmpW = workingBitmap.width.toFloat()
+                    val bmpH = workingBitmap.height.toFloat()
+                    val fitScale = min(availW / bmpW, availH / bmpH)
+                    val drawW = bmpW * fitScale
+                    val drawH = bmpH * fitScale
+                    val left = m + (availW - drawW) / 2f
+                    val top = m + (availH - drawH) / 2f
+                    val destRect = RectF(left, top, left + drawW, top + drawH)
+
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    canvas.drawBitmap(workingBitmap, null, destRect, paint)
+                    pdfDocument.finishPage(page)
+                } finally {
+                    workingBitmap.recycle()
+                }
+            }
+
+            FileOutputStream(outFile).use { fos ->
+                pdfDocument.writeTo(fos)
+            }
+        } finally {
+            pdfDocument.close()
+        }
+
+        if (autoExport) {
+            exportPdfToDeviceDocuments(outFile)
+        }
+
+        buildLibraryItem(outFile, pageCountOverride = images.size)
+    }
+
+    suspend fun convertImageFormat(
+        images: List<SelectedImageItem>,
+        targetFormat: ImageOutputFormat,
+        quality: Int,
+        alphaFill: AlphaFillColor,
+        baseNamePrefix: String,
+        autoExport: Boolean,
+        onProgress: (Int, Int) -> Unit
+    ): List<LibraryFileItem> = withContext(Dispatchers.IO) {
+        require(images.isNotEmpty()) { "Select at least one image to convert." }
+        val results = mutableListOf<LibraryFileItem>()
+        val prefix = sanitizeBaseName(baseNamePrefix, "Converted")
+
+        images.forEachIndexed { index, item ->
+            onProgress(index + 1, images.size)
+            val bitmap = decodeRotatedBitmap(
+                uri = item.uri,
+                maxDimension = 4096,
+                extraRotationDegrees = item.rotationDegrees
+            ) ?: throw IllegalStateException("Unable to decode ${item.displayName}")
+
+            val prepared = if (targetFormat == ImageOutputFormat.JPG && bitmap.hasAlpha()) {
+                flattenAlpha(bitmap, alphaFill.argb).also { bitmap.recycle() }
+            } else {
+                bitmap
+            }
+
+            try {
+                val stem = if (images.size == 1 && baseNamePrefix.isNotBlank()) {
+                    prefix
+                } else {
+                    val originalStem = item.displayName.substringBeforeLast('.').ifBlank { prefix }
+                    "${sanitizeBaseName(originalStem, prefix)}_${targetFormat.ext}"
+                }
+                val outFile = uniqueTargetFile("$stem.${targetFormat.ext}")
+                FileOutputStream(outFile).use { fos ->
+                    prepared.compress(
+                        targetFormat.toBitmapCompressFormat(),
+                        if (targetFormat == ImageOutputFormat.PNG) 100 else quality.coerceIn(30, 100),
+                        fos
+                    )
+                }
+                if (autoExport) {
+                    exportImageToDevicePictures(outFile, targetFormat.mimeType)
+                }
+                results += buildLibraryItem(outFile, widthOverride = prepared.width, heightOverride = prepared.height)
+            } finally {
+                prepared.recycle()
+            }
+        }
+        results
+    }
+
+    suspend fun extractPdfToImages(
+        pdfUri: Uri,
+        outputNamePrefix: String,
+        targetFormat: ImageOutputFormat,
+        dpiScale: Float,
+        quality: Int,
+        autoExport: Boolean,
+        onProgress: (Int, Int) -> Unit
+    ): List<LibraryFileItem> = withContext(Dispatchers.IO) {
+        val pfd = context.contentResolver.openFileDescriptor(pdfUri, "r")
+            ?: throw IllegalStateException("Unable to open selected PDF.")
+
+        val prefix = sanitizeBaseName(outputNamePrefix, "Page_${timestampStamp()}")
+        val results = mutableListOf<LibraryFileItem>()
+
+        pfd.use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                val count = renderer.pageCount
+                require(count > 0) { "Selected PDF has no pages." }
+
+                for (i in 0 until count) {
+                    onProgress(i + 1, count)
+                    renderer.openPage(i).use { page ->
+                        val targetW = (page.width * dpiScale).roundToInt().coerceIn(300, 3600)
+                        val targetH = (page.height * dpiScale).roundToInt().coerceIn(300, 4800)
+                        val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                        try {
+                            bitmap.eraseColor(android.graphics.Color.WHITE)
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+
+                            val outFile = uniqueTargetFile("${prefix}_p${i + 1}.${targetFormat.ext}")
+                            FileOutputStream(outFile).use { fos ->
+                                bitmap.compress(
+                                    targetFormat.toBitmapCompressFormat(),
+                                    if (targetFormat == ImageOutputFormat.PNG) 100 else quality.coerceIn(40, 100),
+                                    fos
+                                )
+                            }
+                            if (autoExport) {
+                                exportImageToDevicePictures(outFile, targetFormat.mimeType)
+                            }
+                            results += buildLibraryItem(outFile, widthOverride = targetW, heightOverride = targetH)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
+                }
+            }
+        }
+        results
+    }
+
+    suspend fun compressAndResizeImages(
+        images: List<SelectedImageItem>,
+        scalePercent: Int,
+        quality: Int,
+        targetFormat: ImageOutputFormat,
+        autoExport: Boolean,
+        onProgress: (Int, Int) -> Unit
+    ): List<LibraryFileItem> = withContext(Dispatchers.IO) {
+        require(images.isNotEmpty()) { "Select at least one image to optimize." }
+        val results = mutableListOf<LibraryFileItem>()
+        val scaleFactor = (scalePercent.coerceIn(25, 100)) / 100f
+
+        images.forEachIndexed { index, item ->
+            onProgress(index + 1, images.size)
+            val decoded = decodeRotatedBitmap(
+                uri = item.uri,
+                maxDimension = 4096,
+                extraRotationDegrees = item.rotationDegrees
+            ) ?: throw IllegalStateException("Unable to decode ${item.displayName}")
+
+            val scaled = if (scaleFactor < 0.99f) {
+                val targetW = (decoded.width * scaleFactor).roundToInt().coerceAtLeast(64)
+                val targetH = (decoded.height * scaleFactor).roundToInt().coerceAtLeast(64)
+                Bitmap.createScaledBitmap(decoded, targetW, targetH, true).also {
+                    if (it !== decoded) decoded.recycle()
+                }
+            } else {
+                decoded
+            }
+
+            val finalBitmap = if (targetFormat == ImageOutputFormat.JPG && scaled.hasAlpha()) {
+                flattenAlpha(scaled, android.graphics.Color.WHITE).also { scaled.recycle() }
+            } else {
+                scaled
+            }
+
+            try {
+                val stem = sanitizeBaseName(item.displayName.substringBeforeLast('.'), "Optimized")
+                val outFile = uniqueTargetFile("${stem}_min.${targetFormat.ext}")
+                FileOutputStream(outFile).use { fos ->
+                    finalBitmap.compress(
+                        targetFormat.toBitmapCompressFormat(),
+                        if (targetFormat == ImageOutputFormat.PNG) 100 else quality.coerceIn(20, 100),
+                        fos
+                    )
+                }
+                if (autoExport) {
+                    exportImageToDevicePictures(outFile, targetFormat.mimeType)
+                }
+                results += buildLibraryItem(
+                    outFile,
+                    widthOverride = finalBitmap.width,
+                    heightOverride = finalBitmap.height
+                )
+            } finally {
+                finalBitmap.recycle()
+            }
+        }
+        results
+    }
+
+    suspend fun mergePdfs(
+        pdfs: List<SelectedPdfItem>,
+        outputName: String,
+        autoExport: Boolean,
+        onProgress: (Int, Int) -> Unit
+    ): LibraryFileItem = withContext(Dispatchers.IO) {
+        require(pdfs.size >= 2) { "Select at least two PDFs to merge." }
+
+        val cleanBase = sanitizeBaseName(outputName, "Merged_${timestampStamp()}")
+        val outFile = uniqueTargetFile("$cleanBase.pdf")
+        val totalPages = pdfs.sumOf { it.pageCount }.coerceAtLeast(1)
+        var currentPage = 0
+
+        val mergedDoc = PdfDocument()
+        try {
+            pdfs.forEach { pdfItem ->
+                val pfd = context.contentResolver.openFileDescriptor(pdfItem.uri, "r")
+                    ?: throw IllegalStateException("Cannot open ${pdfItem.displayName}")
+
+                pfd.use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer ->
+                        for (pageIdx in 0 until renderer.pageCount) {
+                            currentPage++
+                            onProgress(currentPage, totalPages)
+                            renderer.openPage(pageIdx).use { page ->
+                                val pageW = page.width
+                                val pageH = page.height
+                                val renderScale = 2.0f
+                                val bmpW = (pageW * renderScale).roundToInt().coerceIn(300, 2600)
+                                val bmpH = (pageH * renderScale).roundToInt().coerceIn(300, 3400)
+                                val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+                                try {
+                                    bitmap.eraseColor(android.graphics.Color.WHITE)
+                                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+
+                                    val pageInfo = PdfDocument.PageInfo.Builder(pageW, pageH, currentPage).create()
+                                    val destPage = mergedDoc.startPage(pageInfo)
+                                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                                    destPage.canvas.drawBitmap(
+                                        bitmap,
+                                        null,
+                                        RectF(0f, 0f, pageW.toFloat(), pageH.toFloat()),
+                                        paint
+                                    )
+                                    mergedDoc.finishPage(destPage)
+                                } finally {
+                                    bitmap.recycle()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            FileOutputStream(outFile).use { fos ->
+                mergedDoc.writeTo(fos)
+            }
+        } finally {
+            mergedDoc.close()
+        }
+
+        if (autoExport) {
+            exportPdfToDeviceDocuments(outFile)
+        }
+
+        buildLibraryItem(outFile, pageCountOverride = currentPage)
+    }
+
+    suspend fun loadLibraryFiles(): List<LibraryFileItem> = withContext(Dispatchers.IO) {
+        val files = libraryDir.listFiles() ?: return@withContext emptyList()
+        files
+            .filter { it.isFile && it.length() > 0L }
+            .map { file -> buildLibraryItem(file) }
+            .sortedByDescending { it.createdAtMillis }
+    }
+
+    suspend fun renderPdfPagePreview(filePath: String, pageIndex: Int, maxWidth: Int = 920): Bitmap? =
+        withContext(Dispatchers.IO) {
+            val file = File(filePath)
+            if (!file.exists()) return@withContext null
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    if (pageIndex < 0 || pageIndex >= renderer.pageCount) return@withContext null
+                    renderer.openPage(pageIndex).use { page ->
+                        val scale = (maxWidth.toFloat() / page.width.coerceAtLeast(1)).coerceIn(0.5f, 3.0f)
+                        val w = (page.width * scale).roundToInt().coerceAtLeast(120)
+                        val h = (page.height * scale).roundToInt().coerceAtLeast(120)
+                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(android.graphics.Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bmp
+                    }
+                }
+            }
+        }
+
+    suspend fun renameLibraryFile(filePath: String, newNameWithoutExt: String): LibraryFileItem? =
+        withContext(Dispatchers.IO) {
+            val src = File(filePath)
+            if (!src.exists()) return@withContext null
+            val ext = src.extension
+            val cleanStem = sanitizeBaseName(newNameWithoutExt, src.nameWithoutExtension)
+            val target = uniqueTargetFile("$cleanStem.$ext", excludeFile = src)
+            if (src.renameTo(target)) {
+                buildLibraryItem(target)
+            } else null
+        }
+
+    suspend fun deleteLibraryFile(filePath: String): Boolean = withContext(Dispatchers.IO) {
+        val file = File(filePath)
+        file.exists() && file.delete()
+    }
+
+    suspend fun copyFileToDestinationUri(sourcePath: String, destUri: Uri): Boolean =
+        withContext(Dispatchers.IO) {
+            val src = File(sourcePath)
+            if (!src.exists()) return@withContext false
+            context.contentResolver.openOutputStream(destUri)?.use { out ->
+                src.inputStream().use { input ->
+                    input.copyTo(out)
+                }
+            } != null
+        }
+
+    fun getShareUri(filePath: String): Uri {
+        val file = File(filePath)
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+    }
+
+    fun getUriForFile(filePath: String): Uri = Uri.fromFile(File(filePath))
+
+    private fun buildLibraryItem(
+        file: File,
+        pageCountOverride: Int? = null,
+        widthOverride: Int? = null,
+        heightOverride: Int? = null
+    ): LibraryFileItem {
+        val ext = file.extension.lowercase(Locale.ROOT)
+        val isPdf = ext == "pdf"
+        var pageCount = pageCountOverride ?: 1
+        var width = widthOverride ?: 0
+        var height = heightOverride ?: 0
+
+        if (isPdf && pageCountOverride == null) {
+            runCatching {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    PdfRenderer(pfd).use { renderer -> pageCount = renderer.pageCount }
+                }
+            }
+        } else if (!isPdf && (width == 0 || height == 0)) {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+            width = opts.outWidth.coerceAtLeast(0)
+            height = opts.outHeight.coerceAtLeast(0)
+        }
+
+        return LibraryFileItem(
+            id = file.absolutePath,
+            filePath = file.absolutePath,
+            name = file.name,
+            isPdf = isPdf,
+            extension = ext.uppercase(Locale.ROOT),
+            sizeBytes = file.length(),
+            createdAtMillis = file.lastModified(),
+            pageCount = pageCount,
+            width = width,
+            height = height
+        )
+    }
+
+    private fun decodeRotatedBitmap(
+        uri: Uri,
+        maxDimension: Int,
+        extraRotationDegrees: Int
+    ): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) return null
+
+        var sampleSize = 1
+        while (max(rawW / sampleSize, rawH / sampleSize) > maxDimension) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+
+        val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        } ?: return null
+
+        val exifRotation = readExifRotation(uri)
+        val totalRotation = (exifRotation + extraRotationDegrees) % 360
+
+        val rotated = if (totalRotation != 0) {
+            val matrix = Matrix().apply { postRotate(totalRotation.toFloat()) }
+            Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true).also {
+                if (it !== rawBitmap) rawBitmap.recycle()
+            }
+        } else {
+            rawBitmap
+        }
+
+        val maxSide = max(rotated.width, rotated.height)
+        return if (maxSide > maxDimension) {
+            val ratio = maxDimension.toFloat() / maxSide
+            val targetW = (rotated.width * ratio).roundToInt().coerceAtLeast(1)
+            val targetH = (rotated.height * ratio).roundToInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(rotated, targetW, targetH, true).also {
+                if (it !== rotated) rotated.recycle()
+            }
+        } else {
+            rotated
+        }
+    }
+
+    private fun recompressJpegForPdf(source: Bitmap, quality: Int): Bitmap {
+        val baos = ByteArrayOutputStream()
+        val ok = source.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(35, 98), baos)
+        if (!ok) return source
+        val bytes = baos.toByteArray()
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: source
+    }
+
+    private fun flattenAlpha(source: Bitmap, bgArgb: Int): Bitmap {
+        val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result)
+        canvas.drawColor(bgArgb)
+        canvas.drawBitmap(source, 0f, 0f, null)
+        return result
+    }
+
+    private fun readExifRotation(uri: Uri): Int {
+        return runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val exif = ExifInterface(stream)
+                when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                    else -> 0
+                }
+            } ?: 0
+        }.getOrDefault(0)
+    }
+
+    private fun queryDisplayNameAndSize(uri: Uri): Pair<String?, Long> {
+        if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+            val file = File(uri.path!!)
+            if (file.exists()) return file.name to file.length()
+        }
+        var name: String? = null
+        var size = 0L
+        runCatching {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0) name = cursor.getString(nameIdx)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0) size = cursor.getLong(sizeIdx)
+                }
+            }
+        }
+        return name to size
+    }
+
+    private fun exportPdfToDeviceDocuments(file: File) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOCUMENTS}/LeafPDF")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val itemUri = resolver.insert(MediaStore.Files.getContentUri("external"), values) ?: return
+            resolver.openOutputStream(itemUri)?.use { out ->
+                file.inputStream().use { input -> input.copyTo(out) }
+            }
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            resolver.update(itemUri, values, null, null)
+        }
+    }
+
+    private fun exportImageToDevicePictures(file: File, mimeType: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
+                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/LeafPDF")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val itemUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
+            resolver.openOutputStream(itemUri)?.use { out ->
+                file.inputStream().use { input -> input.copyTo(out) }
+            }
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(itemUri, values, null, null)
+        }
+    }
+
+    private fun uniqueTargetFile(desiredName: String, excludeFile: File? = null): File {
+        var candidate = File(libraryDir, desiredName)
+        if (!candidate.exists() || (excludeFile != null && candidate.absolutePath == excludeFile.absolutePath)) {
+            return candidate
+        }
+        val stem = candidate.nameWithoutExtension
+        val ext = candidate.extension
+        var counter = 2
+        while (candidate.exists()) {
+            candidate = File(libraryDir, "${stem}_$counter.$ext")
+            counter++
+        }
+        return candidate
+    }
+
+    private fun sanitizeBaseName(raw: String, fallback: String): String {
+        val trimmed = raw.trim()
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .trimEnd('.')
+        return trimmed.ifBlank { fallback }
+    }
+
+    private fun timestampStamp(): String =
+        SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+}
