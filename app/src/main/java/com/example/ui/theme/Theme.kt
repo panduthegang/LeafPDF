@@ -20,6 +20,7 @@ data class LeafExtendedColors(
     val canvasBottom: Color,
     val bodyInk: Color,
     val sageGlowAccent: Color,
+    val primaryButtonBorder: Color,
     val activeHaloStart: Color,
     val activeHaloEnd: Color,
     val mintBadgeBg: Color,
@@ -39,6 +40,7 @@ private val LightExtendedColors = LeafExtendedColors(
     canvasBottom = SageCanvasBottom,
     bodyInk = BodyInk,
     sageGlowAccent = SageGlowAccent,
+    primaryButtonBorder = SageGlowAccent,
     activeHaloStart = ActiveHaloMintStart,
     activeHaloEnd = ActiveHaloMintEnd,
     mintBadgeBg = MintBadgeBg,
@@ -57,17 +59,18 @@ private val DarkExtendedColors = LeafExtendedColors(
     canvasMid = DarkCanvasMid,
     canvasBottom = DarkCanvasBottom,
     bodyInk = DarkBodyInk,
-    sageGlowAccent = DarkSageGlowAccent,
+    sageGlowAccent = DarkGlowAccent,
+    primaryButtonBorder = DarkPrimaryInk,
     activeHaloStart = DarkActiveHaloStart,
     activeHaloEnd = DarkActiveHaloEnd,
-    mintBadgeBg = DarkMintBadgeBg,
-    mintBadgeInk = DarkMintBadgeInk,
-    coralBadgeBg = DarkCoralBadgeBg,
-    coralBadgeInk = DarkErrorCoral,
-    skyBadgeBg = DarkSkyBadgeBg,
-    skyBadgeInk = DarkSkyBadgeInk,
-    amberBadgeBg = DarkAmberBadgeBg,
-    amberBadgeInk = DarkAmberBadgeInk
+    mintBadgeBg = DarkMonoBadgeBg,
+    mintBadgeInk = DarkMonoBadgeInk,
+    coralBadgeBg = DarkMonoBadgeBg,
+    coralBadgeInk = DarkMonoBadgeInk,
+    skyBadgeBg = DarkMonoBadgeBg,
+    skyBadgeInk = DarkMonoBadgeInk,
+    amberBadgeBg = DarkMonoBadgeBg,
+    amberBadgeInk = DarkMonoBadgeInk
 )
 
 private val LocalLeafExtendedColors = staticCompositionLocalOf { LightExtendedColors }
@@ -80,11 +83,11 @@ object LeafTheme {
 }
 
 private val LeafLightColorScheme = lightColorScheme(
-    primary = CharcoalInk,
+    primary = ForestEmerald,
     onPrimary = PureWhite,
     primaryContainer = ActiveHaloMintEnd,
-    onPrimaryContainer = CharcoalInk,
-    secondary = ForestEmerald,
+    onPrimaryContainer = ForestEmerald,
+    secondary = MintBadgeInk,
     onSecondary = PureWhite,
     secondaryContainer = MintBadgeBg,
     onSecondaryContainer = MintBadgeInk,
@@ -109,11 +112,11 @@ private val LeafDarkColorScheme = darkColorScheme(
     onPrimary = DarkCanvasTop,
     primaryContainer = DarkActiveHaloEnd,
     onPrimaryContainer = DarkPrimaryInk,
-    secondary = DarkEmeraldAccent,
-    onSecondary = DarkPrimaryInk,
-    secondaryContainer = DarkMintBadgeBg,
-    onSecondaryContainer = DarkMintBadgeInk,
-    tertiary = VerifiedBlue,
+    secondary = DarkPrimaryInk,
+    onSecondary = DarkCanvasTop,
+    secondaryContainer = DarkPillSurface,
+    onSecondaryContainer = DarkPrimaryInk,
+    tertiary = DarkPrimaryInk,
     onTertiary = DarkCanvasTop,
     background = DarkCanvasTop,
     onBackground = DarkPrimaryInk,
@@ -125,7 +128,7 @@ private val LeafDarkColorScheme = darkColorScheme(
     outlineVariant = DarkDragHandle,
     error = DarkErrorCoral,
     onError = DarkCanvasTop,
-    errorContainer = DarkCoralBadgeBg,
+    errorContainer = DarkErrorBg,
     onErrorContainer = DarkErrorCoral
 )
 

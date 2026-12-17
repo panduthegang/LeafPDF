@@ -76,6 +76,7 @@ import com.example.ui.components.EditorialCardShell
 import com.example.ui.components.HeaderCircleButton
 import com.example.ui.components.LeafMenuItem
 import com.example.ui.components.LeafPopupMenu
+import com.example.ui.components.LeafPrimaryButton
 import com.example.ui.components.PillChip
 import com.example.ui.formatFileSize
 import com.example.ui.formatShortDate
@@ -274,18 +275,11 @@ fun LibraryScreen(
                             )
                             if (state.libraryFiles.isEmpty()) {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Button(
-                                    onClick = onCreateFirstPdf,
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                ) {
-                                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Make Your First PDF", style = MaterialTheme.typography.labelLarge)
-                                }
+                                LeafPrimaryButton(
+                                    text = "Make Your First PDF",
+                                    icon = Icons.Filled.AddPhotoAlternate,
+                                    onClick = onCreateFirstPdf
+                                )
                             }
                         }
                     }
@@ -501,7 +495,7 @@ private fun LibraryFileCard(
                         LeafMenuItem(
                             title = "Delete",
                             icon = Icons.Filled.Delete,
-                            tint = ext.coralBadgeInk,
+                            tint = MaterialTheme.colorScheme.error,
                             onClick = {
                                 menuExpanded = false
                                 onDeleteItem(item)
@@ -546,17 +540,12 @@ private fun RenameFileDialog(
             )
         },
         confirmButton = {
-            Button(
-                onClick = { onConfirm(text) },
+            LeafPrimaryButton(
+                text = "Save",
                 enabled = text.isNotBlank(),
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text("Save")
-            }
+                onClick = { onConfirm(text) },
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+            )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {

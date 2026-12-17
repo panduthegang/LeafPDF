@@ -50,6 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -69,9 +72,11 @@ import com.example.data.StudioTool
 import com.example.ui.LeafPdfUiState
 import com.example.ui.components.EditorialCardShell
 import com.example.ui.components.HeaderCircleButton
+import com.example.ui.components.LeafPrimaryButton
 import com.example.ui.formatFileSize
 import com.example.ui.theme.LeafTheme
 import java.io.File
+import kotlin.math.max
 
 @Composable
 fun StudioScreen(
@@ -182,15 +187,30 @@ fun StudioScreen(
                         )
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.primary,
+                            color = if (ext.isDark) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            border = BorderStroke(1.25.dp, ext.primaryButtonBorder),
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(12.dp)
+                                .clip(RoundedCornerShape(50))
+                                .then(
+                                    if (!ext.isDark) {
+                                        Modifier.drawBehind {
+                                            drawRect(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(ext.activeHaloEnd, ext.activeHaloStart),
+                                                    center = Offset(size.width * 0.5f, size.height * 0.45f),
+                                                    radius = max(size.width, size.height) * 0.7f
+                                                )
+                                            )
+                                        }
+                                    } else Modifier
+                                )
                         ) {
                             Text(
                                 text = "Most Used",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (ext.isDark) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
@@ -316,31 +336,15 @@ private fun HeroBottomActionRow(
             StatPill("$pdfsCount PDFs")
             StatPill("$imagesCount Images")
         }
-        Button(
+        LeafPrimaryButton(
+            text = "Make PDF",
+            icon = Icons.Filled.AddPhotoAlternate,
             onClick = onMakePdf,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             modifier = Modifier
                 .align(Alignment.CenterVertically)
                 .testTag("hero_create_pdf_button")
-        ) {
-            Icon(
-                imageVector = Icons.Filled.AddPhotoAlternate,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "Make PDF",
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
+        )
     }
 }
 

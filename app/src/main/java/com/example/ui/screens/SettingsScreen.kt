@@ -200,8 +200,9 @@ fun SettingsScreen(
                             checked = prefs.autoExportToDeviceFolders,
                             onCheckedChange = onSetAutoExport,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                checkedThumbColor = if (ext.isDark) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                checkedTrackColor = if (ext.isDark) MaterialTheme.colorScheme.primary else ext.activeHaloStart,
+                                checkedBorderColor = ext.sageGlowAccent,
                                 uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
                                 uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                                 uncheckedBorderColor = ext.sageGlowAccent

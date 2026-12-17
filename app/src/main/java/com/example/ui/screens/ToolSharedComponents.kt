@@ -60,6 +60,7 @@ import com.example.data.SelectedPdfItem
 import com.example.ui.ProcessingProgress
 import com.example.ui.ToolResult
 import com.example.ui.components.EditorialCardShell
+import com.example.ui.components.LeafPrimaryButton
 import com.example.ui.components.PillChip
 import com.example.ui.formatFileSize
 import com.example.ui.theme.LeafTheme
@@ -118,17 +119,19 @@ fun SelectedImageRowCard(
                             }
                         }
                 )
+                val badgeExt = LeafTheme.colors
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (badgeExt.isDark) MaterialTheme.colorScheme.primary else badgeExt.activeHaloStart,
+                    border = BorderStroke(1.dp, badgeExt.primaryButtonBorder),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(4.dp)
                 ) {
                     Text(
                         text = "${index + 1}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = if (badgeExt.isDark) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -470,22 +473,15 @@ fun ToolResultCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                LeafPrimaryButton(
+                    text = "Preview",
+                    icon = Icons.Filled.Visibility,
                     onClick = { onPreview(primary) },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("result_preview_button")
-                ) {
-                    Icon(Icons.Filled.Visibility, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Preview", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                }
+                )
                 OutlinedButton(
                     onClick = { onShare(primary) },
                     shape = RoundedCornerShape(50),

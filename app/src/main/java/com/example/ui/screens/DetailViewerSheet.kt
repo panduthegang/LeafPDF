@@ -53,6 +53,7 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import com.example.data.LibraryFileItem
 import com.example.ui.components.EditorialDetailBottomSheet
+import com.example.ui.components.LeafPrimaryButton
 import com.example.ui.formatFileSize
 import com.example.ui.formatShortDate
 import com.example.ui.theme.LeafTheme
@@ -139,20 +140,13 @@ fun DetailViewerSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    LeafPrimaryButton(
+                        text = "Share",
+                        icon = Icons.Filled.Share,
                         onClick = { onShare(item) },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Share", style = MaterialTheme.typography.labelLarge)
-                    }
+                    )
                     OutlinedButton(
                         onClick = { onSaveAs(item) },
                         shape = RoundedCornerShape(50),
@@ -259,13 +253,13 @@ fun DetailViewerSheet(
                         OutlinedButton(
                             onClick = { onDelete(item) },
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, ext.coralBadgeBg),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = "Delete file",
-                                tint = ext.coralBadgeInk,
+                                tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -310,13 +304,13 @@ fun DetailViewerSheet(
                         OutlinedButton(
                             onClick = { onDelete(item) },
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, ext.coralBadgeBg),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = "Delete file",
-                                tint = ext.coralBadgeInk,
+                                tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
                             )
                         }

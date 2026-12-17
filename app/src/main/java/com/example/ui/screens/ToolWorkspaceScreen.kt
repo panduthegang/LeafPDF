@@ -75,6 +75,7 @@ import com.example.ui.LeafPdfUiState
 import com.example.ui.LeafPdfViewModel
 import com.example.ui.components.EditorialCardShell
 import com.example.ui.components.HeaderCircleButton
+import com.example.ui.components.LeafPrimaryButton
 import com.example.ui.components.PillChip
 import com.example.ui.theme.LeafTheme
 import kotlin.math.roundToInt
@@ -215,36 +216,20 @@ fun ToolWorkspaceScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
+                            LeafPrimaryButton(
+                                text = if (hasItems) "Gallery" else "Choose Photos",
+                                icon = if (hasItems) Icons.Filled.Add else Icons.Filled.AddPhotoAlternate,
                                 onClick = {
                                     multiImagePicker.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
                                 },
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                                     .testTag("pick_images_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (hasItems) Icons.Filled.Add else Icons.Filled.AddPhotoAlternate,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (hasItems) "Gallery" else "Choose Photos",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                            )
                             OutlinedButton(
                                 onClick = {
                                     val uri = viewModel.createCameraCaptureUri()
@@ -427,7 +412,10 @@ fun ToolWorkspaceScreen(
                     }
                 }
 
-                Button(
+                LeafPrimaryButton(
+                    text = ctaLabel,
+                    enabled = canRun,
+                    minHeight = 54.dp,
                     onClick = {
                         when (tool) {
                             StudioTool.IMAGES_TO_PDF -> viewModel.runImagesToPdf()
@@ -439,22 +427,12 @@ fun ToolWorkspaceScreen(
                             StudioTool.PROTECT_PDF -> viewModel.runProtectPdf()
                         }
                     },
-                    enabled = canRun,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .height(54.dp)
                         .testTag("execute_tool_button")
-                ) {
-                    Text(text = ctaLabel, style = MaterialTheme.typography.titleSmall)
-                }
+                )
             }
         }
     }
@@ -697,8 +675,9 @@ private fun ToolOptionsCard(
                             checked = state.pdfAllowPrinting,
                             onCheckedChange = viewModel::updatePdfAllowPrinting,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                checkedThumbColor = if (ext.isDark) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                checkedTrackColor = if (ext.isDark) MaterialTheme.colorScheme.primary else ext.activeHaloStart,
+                                checkedBorderColor = ext.sageGlowAccent,
                                 uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
                                 uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                                 uncheckedBorderColor = ext.sageGlowAccent

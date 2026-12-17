@@ -68,8 +68,8 @@ All created files are stored cleanly in your in-app **Library** and can also be 
 
 ## Design System
 
-LeafPDF supports both **Sage-Mint Light** and **OLED Black & White Dark** Material 3 themes (following System by default):
-- **Light & Dark Palettes**: Crisp `#FFFFFF` cards on atmospheric sage (`#F5F7F4` → `#C8E2CA`) in Light mode, and `#141816` cards with crisp `#F5F7F4` typography on deep OLED obsidian (`#080A09` → `#142119`) in Dark mode.
+LeafPDF supports both **Sage-Mint Light** and **Pure Black & White Dark** Material 3 themes (following System by default):
+- **Light & Dark Palettes**: Atmospheric sage canvas (`#F5F7F4` → `#C8E2CA`) with crisp `#FFFFFF` cards and **Forest Emerald** (`#1B3C2B`) primary buttons in Light mode, and pure OLED Black (`#000000`) & crisp White (`#FFFFFF`) monochrome styling (zero green) in Dark mode.
 - **Typography**: Bundled local **Plus Jakarta Sans** (`res/font/plus_jakarta_sans.ttf`).
 - **Navigation**: Floating pill bottom bar with spring scale transitions and radial mint active halo.
 - **Adaptive & Edge-to-Edge**: Dynamic `enableEdgeToEdge()` status/nav bar contrast across themes, `48.dp` accessible touch targets, and `FlowRow` responsive badges across compact phones and tablets.

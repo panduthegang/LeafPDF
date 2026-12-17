@@ -16,7 +16,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,8 +51,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -53,6 +59,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,12 +69,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import kotlin.math.max
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppThemeMode
@@ -464,22 +478,56 @@ private fun ShareRouteOptionButton(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val ext = LeafTheme.colors
     if (isPrimary) {
-        Button(
-            onClick = onClick,
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = Color.White
-            ),
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) 0.96f else 1.0f,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+            label = "share_opt_scale"
+        )
+        val shape = RoundedCornerShape(18.dp)
+        val ink = if (ext.isDark) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+        val bgModifier = if (ext.isDark) {
+            Modifier
+                .background(MaterialTheme.colorScheme.primary, shape)
+                .border(1.25.dp, MaterialTheme.colorScheme.primary, shape)
+        } else {
+            Modifier
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(ext.activeHaloEnd, ext.activeHaloStart),
+                            center = Offset(size.width * 0.5f, size.height * 0.44f),
+                            radius = max(size.width, size.height) * 0.68f
+                        )
+                    )
+                }
+                .border(1.25.dp, ext.sageGlowAccent, shape)
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
+                .scale(scale)
+                .clip(shape)
+                .then(bgModifier)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true),
+                    role = Role.Button,
+                    onClick = onClick
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp)
                 .testTag(testTag)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
+                tint = ink,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -487,14 +535,14 @@ private fun ShareRouteOptionButton(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
+                    color = ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = ink.copy(alpha = 0.8f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -518,7 +566,7 @@ private fun ShareRouteOptionButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = LeafTheme.colors.mintBadgeInk,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -545,26 +593,41 @@ private fun ShareRouteOptionButton(
 
 @Composable
 private fun StartupSplashOverlay() {
+    val ext = LeafTheme.colors
     SageBackdrop {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.secondary,
-                shadowElevation = if (LeafTheme.colors.isDark) 0.dp else 6.dp,
-                modifier = Modifier.size(76.dp)
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .then(
+                        if (ext.isDark) {
+                            Modifier
+                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
+                                .border(1.25.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
+                        } else {
+                            Modifier
+                                .background(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(ext.activeHaloEnd, ext.activeHaloStart)
+                                    ),
+                                    shape = RoundedCornerShape(24.dp)
+                                )
+                                .border(1.5.dp, ext.sageGlowAccent, RoundedCornerShape(24.dp))
+                        }
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.PictureAsPdf,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Filled.PictureAsPdf,
+                    contentDescription = null,
+                    tint = if (ext.isDark) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(36.dp)
+                )
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(

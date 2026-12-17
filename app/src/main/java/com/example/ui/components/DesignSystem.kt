@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -64,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LeafTheme
 import kotlinx.coroutines.launch
+import kotlin.math.max
 
 @Composable
 fun SageBackdrop(
@@ -180,12 +184,17 @@ private fun FloatingPillNavButton(
     onClick: () -> Unit
 ) {
     val ext = LeafTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.0f else 0.96f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        targetValue = when {
+            pressed -> 0.91f
+            selected -> 1.0f
+            else -> 0.96f
+        },
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
         label = "nav_scale"
     )
-    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = Modifier
@@ -217,9 +226,98 @@ private fun FloatingPillNavButton(
         Icon(
             imageVector = if (selected) selectedIcon else unselectedIcon,
             contentDescription = contentDescription,
-            tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp)
         )
+    }
+}
+
+/**
+ * Primary CTA pill button matching the floating bottom bar's luminous radial mint halo & spring press effect
+ * in Light mode, and crisp pure White-on-Black monochrome in Dark mode.
+ */
+@Composable
+fun LeafPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    minHeight: Dp = 48.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+) {
+    val ext = LeafTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.95f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+        label = "leaf_btn_scale"
+    )
+    val shape = RoundedCornerShape(50)
+
+    val contentInk = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        ext.isDark -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    val backgroundModifier = when {
+        !enabled -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape)
+        ext.isDark -> Modifier
+            .background(MaterialTheme.colorScheme.primary, shape)
+            .border(1.25.dp, MaterialTheme.colorScheme.primary, shape)
+        else -> Modifier
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(ext.activeHaloEnd, ext.activeHaloStart),
+                        center = Offset(size.width * 0.5f, size.height * 0.44f),
+                        radius = max(size.width, size.height) * 0.68f
+                    )
+                )
+            }
+            .border(1.25.dp, ext.sageGlowAccent, shape)
+    }
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = minHeight)
+            .scale(scale)
+            .clip(shape)
+            .then(backgroundModifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(contentPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentInk,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = contentInk,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -282,17 +380,58 @@ fun PillChip(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val ink = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = container,
-        border = if (selected) null else BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline),
-        modifier = modifier.minimumInteractiveComponentSize()
+    val ext = LeafTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+        label = "chip_scale"
+    )
+    val shape = RoundedCornerShape(50)
+
+    val ink = when {
+        !selected -> MaterialTheme.colorScheme.onSurface
+        ext.isDark -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    val chipBgModifier = when {
+        !selected -> Modifier
+            .background(MaterialTheme.colorScheme.surface, shape)
+            .border(0.85.dp, MaterialTheme.colorScheme.outline, shape)
+        ext.isDark -> Modifier
+            .background(MaterialTheme.colorScheme.primary, shape)
+            .border(1.25.dp, MaterialTheme.colorScheme.primary, shape)
+        else -> Modifier
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(ext.activeHaloEnd, ext.activeHaloStart),
+                        center = Offset(size.width * 0.5f, size.height * 0.44f),
+                        radius = max(size.width, size.height) * 0.7f
+                    )
+                )
+            }
+            .border(1.25.dp, ext.sageGlowAccent, shape)
+    }
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .scale(scale)
+            .clip(shape)
+            .then(chipBgModifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -306,7 +445,9 @@ fun PillChip(
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                ),
                 color = ink,
                 maxLines = 1,
                 softWrap = false,
@@ -367,15 +508,31 @@ fun LeafMenuItem(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                    .then(
+                        if (isActive && !ext.isDark) {
+                            Modifier
+                                .background(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(ext.activeHaloEnd, ext.activeHaloStart)
+                                    )
+                                )
+                                .border(1.dp, ext.sageGlowAccent, CircleShape)
+                        } else {
+                            Modifier.background(
+                                if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        }
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isActive) MaterialTheme.colorScheme.onPrimary else tint,
+                    tint = when {
+                        isActive && !ext.isDark -> MaterialTheme.colorScheme.primary
+                        isActive -> MaterialTheme.colorScheme.onPrimary
+                        else -> tint
+                    },
                     modifier = Modifier.size(17.dp)
                 )
             }
