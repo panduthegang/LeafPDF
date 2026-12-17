@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,12 +47,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -59,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.example.R
 import com.example.data.LibraryFileItem
 import com.example.data.StudioTool
@@ -89,11 +94,16 @@ fun StudioScreen(
     onPreviewItem: (LibraryFileItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+    val recentFiles = remember(state.libraryFiles) { state.libraryFiles.take(8) }
+    val openPdfMaker = remember(onOpenTool) { { onOpenTool(StudioTool.IMAGES_TO_PDF) } }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxSize()
@@ -166,7 +176,7 @@ fun StudioScreen(
 
             item(key = "hero_card", contentType = "hero") {
                 EditorialCardShell(
-                    onClick = { onOpenTool(StudioTool.IMAGES_TO_PDF) },
+                    onClick = openPdfMaker,
                     elevated = true,
                     modifier = Modifier.testTag("hero_images_to_pdf_card")
                 ) {
@@ -217,7 +227,7 @@ fun StudioScreen(
                     HeroBottomActionRow(
                         pdfsCount = state.totalPdfsCount,
                         imagesCount = state.totalImagesCount,
-                        onMakePdf = { onOpenTool(StudioTool.IMAGES_TO_PDF) }
+                        onMakePdf = openPdfMaker
                     )
                 }
             }
@@ -242,7 +252,7 @@ fun StudioScreen(
             ) { tool ->
                 ToolActionCard(
                     tool = tool,
-                    onClick = { onOpenTool(tool) }
+                    onOpenTool = onOpenTool
                 )
             }
 
@@ -276,16 +286,19 @@ fun StudioScreen(
                 }
 
                 item(key = "recent_strip", contentType = "recent_row") {
+                    val recentRowState = rememberLazyListState()
                     LazyRow(
+                        state = recentRowState,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(
-                            items = state.libraryFiles.take(8),
-                            key = { it.id }
+                            items = recentFiles,
+                            key = { it.id },
+                            contentType = { if (it.isPdf) "recent_pdf" else "recent_image" }
                         ) { file ->
                             RecentFileCard(
                                 item = file,
-                                onClick = { onPreviewItem(file) }
+                                onPreviewItem = onPreviewItem
                             )
                         }
                     }
@@ -363,9 +376,10 @@ private fun StatPill(text: String) {
 @Composable
 private fun ToolActionCard(
     tool: StudioTool,
-    onClick: () -> Unit
+    onOpenTool: (StudioTool) -> Unit
 ) {
-    val (icon, badgeBg, badgeInk) = toolVisuals(tool)
+    val (icon, badgeBg, badgeInk) = remember(tool) { toolVisuals(tool) }
+    val onClick = remember(tool, onOpenTool) { { onOpenTool(tool) } }
     EditorialCardShell(
         onClick = onClick,
         modifier = Modifier.testTag("tool_card_${tool.name.lowercase()}")
@@ -452,8 +466,18 @@ private fun ToolActionCard(
 @Composable
 private fun RecentFileCard(
     item: LibraryFileItem,
-    onClick: () -> Unit
+    onPreviewItem: (LibraryFileItem) -> Unit
 ) {
+    val context = LocalContext.current
+    val onClick = remember(item, onPreviewItem) { { onPreviewItem(item) } }
+    val subtitle = remember(item.isPdf, item.pageCount, item.extension, item.sizeBytes) {
+        if (item.isPdf) {
+            "${item.pageCount} pg • ${formatFileSize(item.sizeBytes)}"
+        } else {
+            "${item.extension} • ${formatFileSize(item.sizeBytes)}"
+        }
+    }
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
@@ -478,8 +502,16 @@ private fun RecentFileCard(
                     )
                 }
             } else {
+                val request = remember(item.filePath) {
+                    ImageRequest.Builder(context)
+                        .data(File(item.filePath))
+                        .size(420, 240)
+                        .precision(Precision.INEXACT)
+                        .crossfade(true)
+                        .build()
+                }
                 AsyncImage(
-                    model = File(item.filePath),
+                    model = request,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -499,11 +531,7 @@ private fun RecentFileCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = if (item.isPdf) {
-                    "${item.pageCount} pg • ${formatFileSize(item.sizeBytes)}"
-                } else {
-                    "${item.extension} • ${formatFileSize(item.sizeBytes)}"
-                },
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedGray
             )

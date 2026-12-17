@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -128,11 +129,19 @@ fun ToolWorkspaceScreen(
         tool == StudioTool.FORMAT_CONVERTER ||
         tool == StudioTool.COMPRESS_IMAGE
 
+    val listState = rememberLazyListState()
+    val libraryPdfs = remember(state.libraryFiles, tool) {
+        state.libraryFiles.filter {
+            it.isPdf && (tool == StudioTool.PROTECT_PDF || !it.isEncrypted)
+        }
+    }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxSize()
@@ -326,14 +335,11 @@ fun ToolWorkspaceScreen(
                             )
                         }
 
-                        val libraryPdfs = state.libraryFiles.filter {
-                            it.isPdf && (tool == StudioTool.PROTECT_PDF || !it.isEncrypted)
-                        }
                         if (libraryPdfs.isNotEmpty() && (isMulti || state.selectedPdfs.isEmpty())) {
                             Spacer(modifier = Modifier.height(12.dp))
                             LibraryPdfQuickPicker(
                                 pdfs = libraryPdfs,
-                                onPickLibraryPdf = { viewModel.addLibraryPdfToTool(it) }
+                                onPickLibraryPdf = viewModel::addLibraryPdfToTool
                             )
                         }
                     }
@@ -343,17 +349,17 @@ fun ToolWorkspaceScreen(
             if (isImageTool && state.selectedImages.isNotEmpty()) {
                 itemsIndexed(
                     items = state.selectedImages,
-                    key = { _, item -> item.id }
+                    key = { _, item -> item.id },
+                    contentType = { _, _ -> "selected_image" }
                 ) { index, item ->
                     SelectedImageRowCard(
                         index = index,
                         total = state.selectedImages.size,
                         item = item,
                         showReorderAndRotate = tool == StudioTool.IMAGES_TO_PDF,
-                        onMoveUp = { viewModel.moveSelectedImage(index, -1) },
-                        onMoveDown = { viewModel.moveSelectedImage(index, 1) },
-                        onRotate = { viewModel.rotateSelectedImage(item.id) },
-                        onRemove = { viewModel.removeSelectedImage(item.id) }
+                        onMoveByDelta = viewModel::moveSelectedImage,
+                        onRotateId = viewModel::rotateSelectedImage,
+                        onRemoveId = viewModel::removeSelectedImage
                     )
                 }
             }
@@ -361,16 +367,16 @@ fun ToolWorkspaceScreen(
             if (!isImageTool && state.selectedPdfs.isNotEmpty()) {
                 itemsIndexed(
                     items = state.selectedPdfs,
-                    key = { _, item -> item.id }
+                    key = { _, item -> item.id },
+                    contentType = { _, _ -> "selected_pdf" }
                 ) { index, item ->
                     SelectedPdfRowCard(
                         index = index,
                         total = state.selectedPdfs.size,
                         item = item,
                         allowReorder = tool == StudioTool.MERGE_PDFS,
-                        onMoveUp = { viewModel.moveSelectedPdf(index, -1) },
-                        onMoveDown = { viewModel.moveSelectedPdf(index, 1) },
-                        onRemove = { viewModel.removeSelectedPdf(item.id) }
+                        onMoveByDelta = viewModel::moveSelectedPdf,
+                        onRemoveId = viewModel::removeSelectedPdf
                     )
                 }
             }
@@ -387,7 +393,7 @@ fun ToolWorkspaceScreen(
                 item(key = "tool_result") {
                     ToolResultCard(
                         result = result,
-                        onPreview = { viewModel.openPreview(it) },
+                        onPreview = viewModel::openPreview,
                         onShare = onShareItem,
                         onSaveAs = onSaveAsItem
                     )
@@ -580,7 +586,7 @@ private fun ToolOptionsCard(
                     placeholder = "e.g. Combined_Portfolio"
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                val totalPages = state.selectedPdfs.sumOf { it.pageCount }
+                val totalPages = remember(state.selectedPdfs) { state.selectedPdfs.sumOf { it.pageCount } }
                 Text(
                     text = if (state.selectedPdfs.size < 2) {
                         "Pick at least 2 PDFs above to combine them."
@@ -681,11 +687,13 @@ private fun ImageToolQuickSwitcher(
     currentTool: StudioTool,
     onSwitch: (StudioTool) -> Unit
 ) {
-    val imageTools = listOf(
-        StudioTool.IMAGES_TO_PDF to "PDF Maker",
-        StudioTool.FORMAT_CONVERTER to "Convert",
-        StudioTool.COMPRESS_IMAGE to "Compress"
-    )
+    val imageTools = remember {
+        listOf(
+            StudioTool.IMAGES_TO_PDF to "PDF Maker",
+            StudioTool.FORMAT_CONVERTER to "Convert",
+            StudioTool.COMPRESS_IMAGE to "Compress"
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "Use these photos with",

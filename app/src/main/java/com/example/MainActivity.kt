@@ -199,13 +199,25 @@ private fun LeafPdfAppRoot(
         }
     }
 
-    val handleSaveAs: (LibraryFileItem) -> Unit = { item ->
-        pendingSaveItem = item
-        saveAsLauncher.launch(item.name)
+    val handleSaveAs: (LibraryFileItem) -> Unit = remember(viewModel) {
+        { item ->
+            pendingSaveItem = item
+            saveAsLauncher.launch(item.name)
+        }
     }
 
-    val handleShare: (LibraryFileItem) -> Unit = { item ->
-        onLaunchShare(viewModel.buildShareIntent(item))
+    val handleShare: (LibraryFileItem) -> Unit = remember(viewModel, onLaunchShare) {
+        { item ->
+            onLaunchShare(viewModel.buildShareIntent(item))
+        }
+    }
+
+    val openLibraryTab = remember(viewModel) { { viewModel.selectTab(1) } }
+    val createFirstPdf = remember(viewModel) {
+        {
+            viewModel.selectTab(0)
+            viewModel.openTool(StudioTool.IMAGES_TO_PDF)
+        }
     }
 
     SageBackdrop {
@@ -227,7 +239,7 @@ private fun LeafPdfAppRoot(
                         0 -> StudioScreen(
                             state = state,
                             onOpenTool = viewModel::openTool,
-                            onOpenLibraryTab = { viewModel.selectTab(1) },
+                            onOpenLibraryTab = openLibraryTab,
                             onPreviewItem = viewModel::openPreview
                         )
 
@@ -241,10 +253,7 @@ private fun LeafPdfAppRoot(
                             onSaveAsItem = handleSaveAs,
                             onRenameItem = viewModel::renameFile,
                             onDeleteItem = viewModel::deleteFile,
-                            onCreateFirstPdf = {
-                                viewModel.selectTab(0)
-                                viewModel.openTool(StudioTool.IMAGES_TO_PDF)
-                            }
+                            onCreateFirstPdf = createFirstPdf
                         )
 
                         else -> SettingsScreen(

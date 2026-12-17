@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -37,13 +38,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.example.data.LibraryFileItem
 import com.example.ui.components.EditorialDetailBottomSheet
 import com.example.ui.formatFileSize
@@ -73,6 +78,16 @@ fun DetailViewerSheet(
     onConvertImage: (LibraryFileItem) -> Unit,
     onDelete: (LibraryFileItem) -> Unit
 ) {
+    val context = LocalContext.current
+    val heroRequest = remember(item.filePath) {
+        ImageRequest.Builder(context)
+            .data(File(item.filePath))
+            .size(1080, 900)
+            .precision(Precision.INEXACT)
+            .crossfade(true)
+            .build()
+    }
+
     EditorialDetailBottomSheet(
         title = item.name,
         hasHeroImage = !item.isPdf,
@@ -80,7 +95,7 @@ fun DetailViewerSheet(
         heroImageContent = {
             if (!item.isPdf) {
                 AsyncImage(
-                    model = File(item.filePath),
+                    model = heroRequest,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -90,192 +105,219 @@ fun DetailViewerSheet(
             }
         }
     ) {
-        if (!item.isPdf) {
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.headlineMedium,
-                color = CharcoalInk
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MetaBadge(item.extension)
-            MetaBadge(formatFileSize(item.sizeBytes))
-            if (item.isPdf) {
-                MetaBadge(if (item.isEncrypted) "Locked" else "${item.pageCount} page(s)")
-            } else if (item.width > 0 && item.height > 0) {
-                MetaBadge("${item.width} × ${item.height}")
-            }
-            MetaBadge(formatShortDate(item.createdAtMillis))
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = { onShare(item) },
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CharcoalInk,
-                    contentColor = PureWhite
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier.weight(1f)
+        item(key = "sheet_metadata_actions", contentType = "metadata") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
             ) {
-                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Share", style = MaterialTheme.typography.labelLarge)
-            }
-            OutlinedButton(
-                onClick = { onSaveAs(item) },
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, SubtleBorder),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Filled.Download, contentDescription = null, tint = CharcoalInk, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Save Copy", style = MaterialTheme.typography.labelLarge, color = CharcoalInk)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(
-                onClick = {
-                    when {
-                        item.isPdf && item.isEncrypted -> onProtectPdf(item)
-                        item.isPdf -> onExtractPdfImages(item)
-                        else -> onConvertImage(item)
-                    }
-                },
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, SubtleBorder),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = when {
-                        item.isPdf && item.isEncrypted -> Icons.Filled.LockOpen
-                        item.isPdf -> Icons.Filled.Image
-                        else -> Icons.Filled.SwapHoriz
-                    },
-                    contentDescription = null,
-                    tint = CharcoalInk,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = when {
-                        item.isPdf && item.isEncrypted -> "Unlock PDF"
-                        item.isPdf -> "Extract Pages"
-                        else -> "Convert Format"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = CharcoalInk,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-
-            if (item.isPdf && !item.isEncrypted) {
-                OutlinedButton(
-                    onClick = { onProtectPdf(item) },
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, SubtleBorder),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = "Lock PDF",
-                        tint = CharcoalInk,
-                        modifier = Modifier.size(18.dp)
+                if (!item.isPdf) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = CharcoalInk
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-            }
 
-            OutlinedButton(
-                onClick = { onDelete(item) },
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, CoralBadgeBg),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = "Delete file",
-                    tint = ErrorCoral,
-                    modifier = Modifier.size(18.dp)
-                )
+                val sizeText = remember(item.sizeBytes) { formatFileSize(item.sizeBytes) }
+                val dateText = remember(item.createdAtMillis) { formatShortDate(item.createdAtMillis) }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MetaBadge(item.extension)
+                    MetaBadge(sizeText)
+                    if (item.isPdf) {
+                        MetaBadge(if (item.isEncrypted) "Locked" else "${item.pageCount} page(s)")
+                    } else if (item.width > 0 && item.height > 0) {
+                        MetaBadge("${item.width} × ${item.height}")
+                    }
+                    MetaBadge(dateText)
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { onShare(item) },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CharcoalInk,
+                            contentColor = PureWhite
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Share", style = MaterialTheme.typography.labelLarge)
+                    }
+                    OutlinedButton(
+                        onClick = { onSaveAs(item) },
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, SubtleBorder),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null, tint = CharcoalInk, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Save Copy", style = MaterialTheme.typography.labelLarge, color = CharcoalInk)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            when {
+                                item.isPdf && item.isEncrypted -> onProtectPdf(item)
+                                item.isPdf -> onExtractPdfImages(item)
+                                else -> onConvertImage(item)
+                            }
+                        },
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, SubtleBorder),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                item.isPdf && item.isEncrypted -> Icons.Filled.LockOpen
+                                item.isPdf -> Icons.Filled.Image
+                                else -> Icons.Filled.SwapHoriz
+                            },
+                            contentDescription = null,
+                            tint = CharcoalInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                item.isPdf && item.isEncrypted -> "Unlock PDF"
+                                item.isPdf -> "Extract Pages"
+                                else -> "Convert Format"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = CharcoalInk,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
+                    if (item.isPdf && !item.isEncrypted) {
+                        OutlinedButton(
+                            onClick = { onProtectPdf(item) },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, SubtleBorder),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Lock PDF",
+                                tint = CharcoalInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { onDelete(item) },
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, CoralBadgeBg),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = "Delete file",
+                            tint = ErrorCoral,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                if (item.isPdf) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text(
+                        text = "Document Preview",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CharcoalInk
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
             }
         }
 
         if (item.isPdf) {
-            Spacer(modifier = Modifier.height(18.dp))
-            Text(
-                text = "Document Preview",
-                style = MaterialTheme.typography.titleMedium,
-                color = CharcoalInk
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
             if (item.isEncrypted) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MintBadgeBg,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                item(key = "sheet_locked_notice", contentType = "locked_notice") {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MintBadgeBg,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = null,
-                            tint = MintBadgeInk,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = "This PDF is password-protected. Tap Unlock PDF above and enter your password to preview or extract pages.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MintBadgeInk
-                        )
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = MintBadgeInk,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = "This PDF is password-protected. Tap Unlock PDF above and enter your password to preview or extract pages.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MintBadgeInk
+                            )
+                        }
                     }
                 }
             } else if (isLoadingPdfPages) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = CharcoalInk)
+                item(key = "sheet_loading_pages", contentType = "loading") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = CharcoalInk)
+                    }
                 }
             } else {
-                pdfPages.forEachIndexed { idx, bmp ->
-                    val ratio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(0.4f, 2.2f)
+                itemsIndexed(
+                    items = pdfPages,
+                    key = { idx, _ -> "${item.id}_page_$idx" },
+                    contentType = { _, _ -> "pdf_page" }
+                ) { idx, bmp ->
+                    val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
+                    val ratio = remember(bmp) {
+                        (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(0.4f, 2.2f)
+                    }
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = SoftPillSurface,
                         border = BorderStroke(1.dp, SubtleBorder),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 12.dp)
+                            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Image(
-                                bitmap = bmp.asImageBitmap(),
+                                bitmap = imageBitmap,
                                 contentDescription = "Page ${idx + 1}",
                                 contentScale = ContentScale.FillWidth,
                                 modifier = Modifier
@@ -293,18 +335,23 @@ fun DetailViewerSheet(
                         }
                     }
                 }
+
                 if (item.pageCount > pdfPages.size) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MintBadgeBg,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Showing first ${pdfPages.size} of ${item.pageCount} pages in quick preview.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MintBadgeInk,
-                            modifier = Modifier.padding(12.dp)
-                        )
+                    item(key = "sheet_more_pages_notice", contentType = "notice") {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MintBadgeBg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                        ) {
+                            Text(
+                                text = "Showing first ${pdfPages.size} of ${item.pageCount} pages in quick preview.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MintBadgeInk,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
                     }
                 }
             }

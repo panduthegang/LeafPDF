@@ -19,7 +19,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -45,11 +49,15 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,12 +105,25 @@ fun LibraryScreen(
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<LibraryFileItem?>(null) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val showScrollTop by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 2 ||
+                (listState.firstVisibleItemIndex == 2 && listState.firstVisibleItemScrollOffset > 120)
+        }
+    }
+    val onRequestRename = remember { { item: LibraryFileItem -> renameTarget = item } }
+    val headerSummary = remember(state.libraryFiles.size, state.totalStorageBytes) {
+        "${state.libraryFiles.size} saved • ${formatFileSize(state.totalStorageBytes)}"
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxSize()
@@ -130,7 +151,7 @@ fun LibraryScreen(
                             color = CharcoalInk
                         )
                         Text(
-                            text = "${state.libraryFiles.size} saved • ${formatFileSize(state.totalStorageBytes)}",
+                            text = headerSummary,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MutedGray
                         )
@@ -277,14 +298,30 @@ fun LibraryScreen(
                 ) { item ->
                     LibraryFileCard(
                         item = item,
-                        onPreview = { onPreviewItem(item) },
-                        onShare = { onShareItem(item) },
-                        onSaveAs = { onSaveAsItem(item) },
-                        onRequestRename = { renameTarget = item },
-                        onDelete = { onDeleteItem(item) }
+                        onPreviewItem = onPreviewItem,
+                        onShareItem = onShareItem,
+                        onSaveAsItem = onSaveAsItem,
+                        onRequestRenameItem = onRequestRename,
+                        onDeleteItem = onDeleteItem
                     )
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = showScrollTop,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 104.dp)
+        ) {
+            HeaderCircleButton(
+                icon = Icons.Filled.ArrowUpward,
+                contentDescription = "Scroll to top",
+                onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                modifier = Modifier.testTag("library_scroll_top_button")
+            )
         }
     }
 
@@ -303,16 +340,17 @@ fun LibraryScreen(
 @Composable
 private fun LibraryFileCard(
     item: LibraryFileItem,
-    onPreview: () -> Unit,
-    onShare: () -> Unit,
-    onSaveAs: () -> Unit,
-    onRequestRename: () -> Unit,
-    onDelete: () -> Unit
+    onPreviewItem: (LibraryFileItem) -> Unit,
+    onShareItem: (LibraryFileItem) -> Unit,
+    onSaveAsItem: (LibraryFileItem) -> Unit,
+    onRequestRenameItem: (LibraryFileItem) -> Unit,
+    onDeleteItem: (LibraryFileItem) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val onCardClick = remember(item, onPreviewItem) { { onPreviewItem(item) } }
 
     EditorialCardShell(
-        onClick = onPreview,
+        onClick = onCardClick,
         cornerRadius = 24.dp,
         horizontalPadding = 14.dp,
         verticalPadding = 14.dp,
@@ -342,9 +380,9 @@ private fun LibraryFileCard(
                 val request = remember(item.filePath) {
                     coil.request.ImageRequest.Builder(context)
                         .data(File(item.filePath))
-                        .size(320, 320)
+                        .size(240, 240)
                         .precision(coil.size.Precision.INEXACT)
-                        .crossfade(false)
+                        .crossfade(true)
                         .build()
                 }
                 AsyncImage(
@@ -386,13 +424,15 @@ private fun LibraryFileCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
-                    val detail = if (item.isPdf) {
-                        val prefix = if (item.isEncrypted) "Locked" else "${item.pageCount} pg"
-                        "$prefix • ${formatFileSize(item.sizeBytes)}"
-                    } else if (item.width > 0 && item.height > 0) {
-                        "${item.width}×${item.height} • ${formatFileSize(item.sizeBytes)}"
-                    } else {
-                        formatFileSize(item.sizeBytes)
+                    val detail = remember(item.isPdf, item.isEncrypted, item.pageCount, item.width, item.height, item.sizeBytes) {
+                        if (item.isPdf) {
+                            val prefix = if (item.isEncrypted) "Locked" else "${item.pageCount} pg"
+                            "$prefix • ${formatFileSize(item.sizeBytes)}"
+                        } else if (item.width > 0 && item.height > 0) {
+                            "${item.width}×${item.height} • ${formatFileSize(item.sizeBytes)}"
+                        } else {
+                            formatFileSize(item.sizeBytes)
+                        }
                     }
                     Text(
                         text = detail,
@@ -403,8 +443,9 @@ private fun LibraryFileCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(2.dp))
+                val dateLabel = remember(item.createdAtMillis) { formatShortDate(item.createdAtMillis) }
                 Text(
-                    text = formatShortDate(item.createdAtMillis),
+                    text = dateLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedGray
                 )
@@ -429,7 +470,7 @@ private fun LibraryFileCard(
                             icon = Icons.Filled.Visibility,
                             onClick = {
                                 menuExpanded = false
-                                onPreview()
+                                onPreviewItem(item)
                             }
                         )
                         LeafMenuItem(
@@ -437,7 +478,7 @@ private fun LibraryFileCard(
                             icon = Icons.Filled.Share,
                             onClick = {
                                 menuExpanded = false
-                                onShare()
+                                onShareItem(item)
                             }
                         )
                         LeafMenuItem(
@@ -445,7 +486,7 @@ private fun LibraryFileCard(
                             icon = Icons.Filled.Download,
                             onClick = {
                                 menuExpanded = false
-                                onSaveAs()
+                                onSaveAsItem(item)
                             }
                         )
                         LeafMenuItem(
@@ -453,7 +494,7 @@ private fun LibraryFileCard(
                             icon = Icons.Filled.Edit,
                             onClick = {
                                 menuExpanded = false
-                                onRequestRename()
+                                onRequestRenameItem(item)
                             }
                         )
                         LeafMenuItem(
@@ -462,7 +503,7 @@ private fun LibraryFileCard(
                             tint = ErrorCoral,
                             onClick = {
                                 menuExpanded = false
-                                onDelete()
+                                onDeleteItem(item)
                             }
                         )
                     }

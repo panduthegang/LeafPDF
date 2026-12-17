@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,16 +21,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Check
@@ -114,9 +115,9 @@ fun HeaderCircleButton(
             onClick = onClick,
             shape = CircleShape,
             color = containerColor,
-            shadowElevation = 1.dp,
+            shadowElevation = 0.dp,
             border = if (containerColor == PureWhite) {
-                BorderStroke(1.dp, SubtleBorder.copy(alpha = 0.7f))
+                BorderStroke(1.dp, SubtleBorder.copy(alpha = 0.85f))
             } else null,
             modifier = Modifier.size(visualSize)
         ) {
@@ -234,8 +235,11 @@ fun EditorialCardShell(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val border = BorderStroke(0.85.dp, SubtleBorder.copy(alpha = 0.75f))
-    val shadow = if (elevated) 2.dp else 0.dp
+    val border = BorderStroke(
+        width = if (elevated) 1.dp else 0.85.dp,
+        color = if (elevated) SageGlowAccent.copy(alpha = 0.7f) else SubtleBorder.copy(alpha = 0.8f)
+    )
+    val shadow = 0.dp
 
     if (onClick != null) {
         Surface(
@@ -402,14 +406,17 @@ fun EditorialDetailBottomSheet(
     hasHeroImage: Boolean,
     onDismiss: () -> Unit,
     heroImageContent: @Composable BoxScope.() -> Unit,
-    bodyContent: @Composable ColumnScope.() -> Unit
+    bodyItems: LazyListScope.() -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
-    val smoothClose: () -> Unit = {
-        scope.launch { sheetState.hide() }.invokeOnCompletion {
-            if (!sheetState.isVisible) onDismiss()
+    val smoothClose: () -> Unit = remember(sheetState, onDismiss) {
+        {
+            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                if (!sheetState.isVisible) onDismiss()
+            }
         }
     }
 
@@ -421,84 +428,98 @@ fun EditorialDetailBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         contentWindowInsets = { WindowInsets(0) }
     ) {
-        Column(
+        LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .background(PureWhite)
+                .background(PureWhite),
+            contentPadding = PaddingValues(bottom = 22.dp)
         ) {
             if (hasHeroImage) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(288.dp)
-                ) {
-                    heroImageContent()
+                item(key = "sheet_hero_header", contentType = "hero") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(120.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)
-                                )
-                            )
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .height(288.dp)
                     ) {
-                        HeaderCircleButton(
-                            icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Close",
-                            onClick = smoothClose,
-                            containerColor = Color.Black.copy(alpha = 0.34f),
-                            contentColor = PureWhite
+                        heroImageContent()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(110.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent)
+                                    )
+                                )
                         )
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = PureWhite,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        )
-                        Spacer(modifier = Modifier.size(48.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            HeaderCircleButton(
+                                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Close",
+                                onClick = smoothClose,
+                                containerColor = Color.Black.copy(alpha = 0.34f),
+                                contentColor = PureWhite
+                            )
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PureWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp)
+                            )
+                            Spacer(modifier = Modifier.size(48.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                                .background(PureWhite),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(40.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(DragHandleColor)
+                            )
+                        }
                     }
                 }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = PureWhite,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (hasHeroImage) Modifier.offset(y = (-26).dp) else Modifier)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                ) {
-                    Box(
+            } else {
+                item(key = "sheet_standard_header", contentType = "header") {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 10.dp, bottom = 12.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(horizontal = 20.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(40.dp)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(DragHandleColor)
-                        )
-                    }
-                    if (!hasHeroImage) {
+                                .fillMaxWidth()
+                                .padding(top = 10.dp, bottom = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(40.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(DragHandleColor)
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -524,13 +545,13 @@ fun EditorialDetailBottomSheet(
                             Spacer(modifier = Modifier.size(48.dp))
                         }
                     }
-                    bodyContent()
-                    Spacer(
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .height(22.dp)
-                    )
                 }
+            }
+
+            bodyItems()
+
+            item(key = "sheet_nav_inset", contentType = "spacer") {
+                Spacer(modifier = Modifier.navigationBarsPadding())
             }
         }
     }

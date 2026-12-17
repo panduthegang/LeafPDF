@@ -22,10 +22,14 @@ import com.example.data.SelectedPdfItem
 import com.example.data.StudioTool
 import com.example.data.UserPreferences
 import com.example.engine.OfflineMediaEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -83,12 +87,25 @@ data class LeafPdfUiState(
     val pendingSharedPdf: SelectedPdfItem? = null,
     val progress: ProcessingProgress = ProcessingProgress(),
     val toolResult: ToolResult? = null,
-    val snackbarMessage: String? = null
-) {
-    val totalPdfsCount: Int get() = libraryFiles.count { it.isPdf }
-    val totalImagesCount: Int get() = libraryFiles.count { !it.isPdf }
-    val totalStorageBytes: Long get() = libraryFiles.sumOf { it.sizeBytes }
-}
+    val snackbarMessage: String? = null,
+    val totalPdfsCount: Int = 0,
+    val totalImagesCount: Int = 0,
+    val totalStorageBytes: Long = 0L
+)
+
+private data class LibraryQueryInputs(
+    val items: List<LibraryFileItem>,
+    val filter: LibraryFilter,
+    val sort: LibrarySort,
+    val query: String
+)
+
+private data class ComputedLibrarySnapshot(
+    val filtered: List<LibraryFileItem>,
+    val totalPdfsCount: Int,
+    val totalImagesCount: Int,
+    val totalStorageBytes: Long
+)
 
 class LeafPdfViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -97,19 +114,50 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
 
     private val _state = MutableStateFlow(LeafPdfUiState())
 
+    private val librarySnapshotFlow = _state
+        .map { state ->
+            LibraryQueryInputs(
+                items = state.libraryFiles,
+                filter = state.libraryFilter,
+                sort = state.librarySort,
+                query = state.librarySearchQuery
+            )
+        }
+        .distinctUntilChanged()
+        .map { inputs ->
+            val filtered = filterAndSort(
+                items = inputs.items,
+                filter = inputs.filter,
+                sort = inputs.sort,
+                query = inputs.query
+            )
+            var pdfs = 0
+            var images = 0
+            var bytes = 0L
+            for (item in inputs.items) {
+                if (item.isPdf) pdfs++ else images++
+                bytes += item.sizeBytes
+            }
+            ComputedLibrarySnapshot(
+                filtered = filtered,
+                totalPdfsCount = pdfs,
+                totalImagesCount = images,
+                totalStorageBytes = bytes
+            )
+        }
+        .flowOn(Dispatchers.Default)
+
     val uiState: StateFlow<LeafPdfUiState> = combine(
         _state,
-        prefsRepo.preferencesFlow
-    ) { state, prefs ->
-        val filtered = filterAndSort(
-            items = state.libraryFiles,
-            filter = state.libraryFilter,
-            sort = state.librarySort,
-            query = state.librarySearchQuery
-        )
+        prefsRepo.preferencesFlow,
+        librarySnapshotFlow
+    ) { state, prefs, snapshot ->
         state.copy(
             preferences = prefs,
-            filteredLibraryFiles = filtered
+            filteredLibraryFiles = snapshot.filtered,
+            totalPdfsCount = snapshot.totalPdfsCount,
+            totalImagesCount = snapshot.totalImagesCount,
+            totalStorageBytes = snapshot.totalStorageBytes
         )
     }.stateIn(
         scope = viewModelScope,

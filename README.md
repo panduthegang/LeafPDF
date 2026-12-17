@@ -86,7 +86,7 @@ LeafPDF follows a warm **Sage-Mint Editorial** Material 3 design system:
 | **Image Loading** | Coil Compose (`2.7.0`) with downsampled `ImageRequest` |
 | **Preferences** | Jetpack DataStore (`androidx.datastore:datastore-preferences`) |
 | **Concurrency** | Kotlin Coroutines (`Dispatchers.IO`) |
-| **CI / CD** | GitHub Actions (`ubuntu-latest`, JDK 21, auto APK artifact & GitHub Release) |
+| **CI / CD** | GitHub Actions (`ubuntu-latest`, JDK 21, R8 Release APK artifact & GitHub Release) |
 
 ---
 
@@ -133,7 +133,7 @@ To install directly onto a connected device via ADB:
 ```text
 LeafPDF/
 ├── .github/workflows/
-│   └── build-apk.yml                # GitHub Actions CI to build & release debug APK
+│   └── build-apk.yml                # GitHub Actions CI to build & release signed R8 APK
 ├── docs/
 │   ├── index.html                   # Sage-Mint GitHub Pages download website
 │   └── leafpdf_banner.jpg           # Repository & website showcase banner

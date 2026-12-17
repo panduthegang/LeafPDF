@@ -27,3 +27,10 @@
 -dontnote sun.java2d.cmm.kcms.KcmsServiceProvider
 -dontwarn com.gemalto.jp2.**
 
+# Strip debug/verbose Log calls in R8 release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+

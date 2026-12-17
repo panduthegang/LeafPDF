@@ -4,6 +4,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val shortDateFormatter = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat =
+        SimpleDateFormat("MMM d, h:mm a", Locale.US)
+}
+
 fun formatFileSize(bytes: Long): String {
     if (bytes <= 0L) return "0 KB"
     val kb = bytes / 1024.0
@@ -14,5 +19,6 @@ fun formatFileSize(bytes: Long): String {
 
 fun formatShortDate(millis: Long): String {
     if (millis <= 0L) return ""
-    return SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(millis))
+    val formatter = shortDateFormatter.get() ?: SimpleDateFormat("MMM d, h:mm a", Locale.US)
+    return formatter.format(Date(millis))
 }
