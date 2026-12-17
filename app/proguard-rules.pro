@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# PdfBox-Android / BouncyCastle
+-keep class org.spongycastle.** { *; }
+-dontwarn org.spongycastle.**
+-keep,includedescriptorclasses class org.bouncycastle.** { *; }
+-dontnote sun.java2d.cmm.kcms.KcmsServiceProvider
+-dontwarn com.gemalto.jp2.**
+

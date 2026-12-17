@@ -264,8 +264,9 @@ fun SelectedPdfRowCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 val sizePart = if (item.sizeBytes > 0) " • ${formatFileSize(item.sizeBytes)}" else ""
+                val pageOrLock = if (item.isEncrypted) "Locked PDF" else "${item.pageCount} page(s)"
                 Text(
-                    text = "${item.pageCount} page(s)$sizePart",
+                    text = "$pageOrLock$sizePart",
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedGray
                 )
@@ -550,7 +551,7 @@ fun LibraryPdfQuickPicker(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "${pdf.pageCount} pg",
+                        text = if (pdf.isEncrypted) "Locked" else "${pdf.pageCount} pg",
                         style = MaterialTheme.typography.bodySmall,
                         color = MutedGray
                     )

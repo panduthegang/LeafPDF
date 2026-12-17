@@ -24,7 +24,7 @@
 
 ## Overview
 
-**LeafPDF** lets you create multi-page PDFs from photos, convert between image formats (`JPG`, `PNG`, `WEBP`), extract PDF pages to images, compress/resize photos, and merge multiple PDFs — **completely offline** with zero cloud uploads, zero ads, and zero broad storage permissions.
+**LeafPDF** lets you create multi-page PDFs from photos or camera captures, convert between image formats (`JPG`, `PNG`, `WEBP`), extract PDF pages to images, compress/resize photos, merge multiple PDFs, and lock/unlock PDFs with passwords — **completely offline** with zero cloud uploads, zero ads, and zero broad storage permissions.
 
 All created files are stored cleanly in your in-app **Library** and can also be auto-exported to your device's `Documents/LeafPDF` and `Pictures/LeafPDF` folders, shared via system sharesheet, or saved anywhere with **Save Copy As**.
 
@@ -33,11 +33,11 @@ All created files are stored cleanly in your in-app **Library** and can also be 
 ## Features
 
 - **Images to PDF (Multi-Page PDF Maker)**
-  - Pick 1 or multiple images via the zero-permission Android Photo Picker (`PickMultipleVisualMedia`).
+  - Pick 1 or multiple images via the zero-permission Android Photo Picker (`PickMultipleVisualMedia`) or capture documents live with the **Camera**.
   - Reorder pages up/down, rotate individual photos by 90°, and automatically normalize EXIF camera orientation.
   - Customize output filename, page size (**A4**, **US Letter**, **Fit Image**), margins (**None**, **Compact**, **Standard**), and image quality.
 - **Format Converter (`JPG` / `PNG` / `WEBP`)**
-  - Batch convert photos offline with adjustable output quality.
+  - Batch convert photos offline with adjustable output quality and instant switching across image tools (`PDF Maker`, `Convert`, `Compress`).
   - Choose background fill (**Pure White**, **Soft Sage**, or **Charcoal**) when flattening transparent PNGs to JPG.
 - **PDF to Images (Page Extractor)**
   - Pick any PDF from device storage or directly from your LeafPDF Library.
@@ -46,9 +46,15 @@ All created files are stored cleanly in your in-app **Library** and can also be 
   - Scale image dimensions (`100%`, `75%`, `50%`) and tune compression quality (`25%–95%`) with live before-and-after savings (`MB → KB • % saved`).
 - **Merge PDFs**
   - Select 2+ PDFs, reorder them, view total combined page count, and merge into a single PDF document offline.
+- **Lock / Unlock PDF (Offline Password Security)**
+  - Encrypt any PDF with 128-bit password protection and optional printing restrictions using on-device **Apache PDFBox Android**.
+  - Unlock password-protected PDFs locally when you provide the password.
+- **Quick Share-Sheet Target (`Send to LeafPDF`)**
+  - Share single or multiple photos or PDFs directly from Android Gallery, Files, or messaging apps into LeafPDF.
+  - Shared photos open straight into the image studio with quick-switching between PDF Maker, Converter, and Compressor; shared PDFs open a quick router for Lock/Unlock, Extract, or Merge.
 - **Offline Library & Draggable Preview Sheet**
   - Search by filename, filter by `All Files`, `PDFs`, or `Images`, and sort by Newest, Largest, or Name A–Z.
-  - Tap any PDF to preview rendered pages inside a smooth Material 3 bottom sheet, or rename, share, extract, convert, and delete files.
+  - Tap any PDF to preview rendered pages inside a smooth Material 3 bottom sheet, or rename, share, extract, lock/unlock, convert, and delete files.
 - **Persistent Preferences**
   - Configure default PDF page size, margins, quality, and auto-export toggle via Jetpack DataStore.
 
@@ -71,9 +77,9 @@ LeafPDF follows a warm **Sage-Mint Editorial** Material 3 design system:
 | **Language** | Kotlin |
 | **UI Framework** | Jetpack Compose + Material Design 3 |
 | **Architecture** | MVVM (`AndroidViewModel` + `StateFlow` / `collectAsStateWithLifecycle`) |
-| **PDF Engine** | Android `android.graphics.pdf.PdfDocument` & `PdfRenderer` |
+| **PDF Engine** | Android `PdfDocument` / `PdfRenderer` + `pdfbox-android` (`2.0.27.0`) for offline encryption/unlocking |
 | **Image Processing** | `BitmapFactory`, `Bitmap.compress`, `android.media.ExifInterface` |
-| **Media & Storage** | Android Photo Picker, Storage Access Framework (`OpenDocument` / `CreateDocument`), `MediaStore`, `FileProvider` |
+| **Media & Storage** | Android Photo Picker, Camera (`TakePicture`), Storage Access Framework, Share Sheet (`ACTION_SEND`), `MediaStore`, `FileProvider` |
 | **Image Loading** | Coil Compose (`2.7.0`) with downsampled `ImageRequest` |
 | **Preferences** | Jetpack DataStore (`androidx.datastore:datastore-preferences`) |
 | **Concurrency** | Kotlin Coroutines (`Dispatchers.IO`) |

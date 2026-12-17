@@ -25,6 +25,11 @@ import com.example.data.PdfMargin
 import com.example.data.PdfPageSize
 import com.example.data.SelectedImageItem
 import com.example.data.SelectedPdfItem
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -39,6 +44,11 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 class OfflineMediaEngine(private val context: Context) {
+
+    private val pdfBoxReady: Boolean by lazy {
+        PDFBoxResourceLoader.init(context.applicationContext)
+        true
+    }
 
     private val libraryDir: File
         get() = File(context.filesDir, "leafpdf_library").apply {
@@ -73,16 +83,23 @@ class OfflineMediaEngine(private val context: Context) {
     suspend fun inspectPdfUri(uri: Uri): SelectedPdfItem? = withContext(Dispatchers.IO) {
         val (name, size) = queryDisplayNameAndSize(uri)
         val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return@withContext null
+        var isEncrypted = false
         val pageCount = pfd.use { descriptor ->
-            PdfRenderer(descriptor).use { renderer -> renderer.pageCount }
+            try {
+                PdfRenderer(descriptor).use { renderer -> renderer.pageCount }
+            } catch (_: SecurityException) {
+                isEncrypted = true
+                0
+            }
         }
-        if (pageCount <= 0) return@withContext null
+        if (!isEncrypted && pageCount <= 0) return@withContext null
         SelectedPdfItem(
             id = UUID.randomUUID().toString(),
             uri = uri,
             displayName = name ?: "Document_${System.currentTimeMillis() % 10000}.pdf",
             pageCount = pageCount,
-            sizeBytes = size
+            sizeBytes = size,
+            isEncrypted = isEncrypted
         )
     }
 
@@ -408,6 +425,87 @@ class OfflineMediaEngine(private val context: Context) {
         buildLibraryItem(outFile, pageCountOverride = currentPage)
     }
 
+    suspend fun lockPdf(
+        pdfUri: Uri,
+        outputName: String,
+        password: String,
+        allowPrinting: Boolean,
+        autoExport: Boolean
+    ): LibraryFileItem = withContext(Dispatchers.IO) {
+        require(password.isNotEmpty()) { "Enter a password to lock this PDF." }
+        pdfBoxReady
+
+        val cleanBase = sanitizeBaseName(outputName, "Locked_${timestampStamp()}")
+        val outFile = uniqueTargetFile("$cleanBase.pdf")
+        var pageCount = 1
+
+        context.contentResolver.openInputStream(pdfUri)?.use { input ->
+            val doc = try {
+                PDDocument.load(input)
+            } catch (_: InvalidPasswordException) {
+                throw IllegalStateException("This PDF is already password-protected. Switch to Unlock PDF first.")
+            }
+            try {
+                pageCount = doc.numberOfPages.coerceAtLeast(1)
+                val accessPermission = AccessPermission().apply {
+                    setCanPrint(allowPrinting)
+                    setCanPrintDegraded(allowPrinting)
+                    setCanModify(false)
+                    setCanExtractContent(allowPrinting)
+                    setCanModifyAnnotations(false)
+                    setCanAssembleDocument(false)
+                }
+                val policy = StandardProtectionPolicy(password, password, accessPermission).apply {
+                    encryptionKeyLength = 128
+                    permissions = accessPermission
+                }
+                doc.protect(policy)
+                doc.save(outFile)
+            } finally {
+                doc.close()
+            }
+        } ?: throw IllegalStateException("Unable to open selected PDF.")
+
+        if (autoExport) {
+            exportPdfToDeviceDocuments(outFile)
+        }
+        buildLibraryItem(outFile, pageCountOverride = pageCount, isEncryptedOverride = true)
+    }
+
+    suspend fun unlockPdf(
+        pdfUri: Uri,
+        outputName: String,
+        password: String,
+        autoExport: Boolean
+    ): LibraryFileItem = withContext(Dispatchers.IO) {
+        require(password.isNotEmpty()) { "Enter the PDF password to unlock it." }
+        pdfBoxReady
+
+        val cleanBase = sanitizeBaseName(outputName, "Unlocked_${timestampStamp()}")
+        val outFile = uniqueTargetFile("$cleanBase.pdf")
+        var pageCount = 1
+
+        context.contentResolver.openInputStream(pdfUri)?.use { input ->
+            val doc = try {
+                PDDocument.load(input, password)
+            } catch (_: InvalidPasswordException) {
+                throw IllegalArgumentException("Incorrect password. Please try again.")
+            }
+            try {
+                pageCount = doc.numberOfPages.coerceAtLeast(1)
+                doc.isAllSecurityToBeRemoved = true
+                doc.save(outFile)
+            } finally {
+                doc.close()
+            }
+        } ?: throw IllegalStateException("Unable to open selected PDF.")
+
+        if (autoExport) {
+            exportPdfToDeviceDocuments(outFile)
+        }
+        buildLibraryItem(outFile, pageCountOverride = pageCount, isEncryptedOverride = false)
+    }
+
     suspend fun loadLibraryFiles(): List<LibraryFileItem> = withContext(Dispatchers.IO) {
         val files = libraryDir.listFiles() ?: return@withContext emptyList()
         files
@@ -420,19 +518,23 @@ class OfflineMediaEngine(private val context: Context) {
         withContext(Dispatchers.IO) {
             val file = File(filePath)
             if (!file.exists()) return@withContext null
-            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
-                    if (pageIndex < 0 || pageIndex >= renderer.pageCount) return@withContext null
-                    renderer.openPage(pageIndex).use { page ->
-                        val scale = (maxWidth.toFloat() / page.width.coerceAtLeast(1)).coerceIn(0.5f, 3.0f)
-                        val w = (page.width * scale).roundToInt().coerceAtLeast(120)
-                        val h = (page.height * scale).roundToInt().coerceAtLeast(120)
-                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                        bmp.eraseColor(android.graphics.Color.WHITE)
-                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        bmp
+            try {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    PdfRenderer(pfd).use { renderer ->
+                        if (pageIndex < 0 || pageIndex >= renderer.pageCount) return@withContext null
+                        renderer.openPage(pageIndex).use { page ->
+                            val scale = (maxWidth.toFloat() / page.width.coerceAtLeast(1)).coerceIn(0.5f, 3.0f)
+                            val w = (page.width * scale).roundToInt().coerceAtLeast(120)
+                            val h = (page.height * scale).roundToInt().coerceAtLeast(120)
+                            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(android.graphics.Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            bmp
+                        }
                     }
                 }
+            } catch (_: SecurityException) {
+                null
             }
         }
 
@@ -476,6 +578,27 @@ class OfflineMediaEngine(private val context: Context) {
         )
     }
 
+    suspend fun persistIncomingUriToCache(uri: Uri, isPdfHint: Boolean): Uri? = withContext(Dispatchers.IO) {
+        if (uri.scheme == "file") return@withContext uri
+        runCatching {
+            val (name, _) = queryDisplayNameAndSize(uri)
+            val ext = name?.substringAfterLast('.', "")
+                ?.takeIf { it.isNotBlank() && it.length <= 5 }
+                ?: if (isPdfHint) "pdf" else "jpg"
+            val stem = sanitizeBaseName(name?.substringBeforeLast('.') ?: "", if (isPdfHint) "SharedPDF" else "SharedImg")
+            val importDir = File(context.cacheDir, "shared_import").apply {
+                if (!exists()) mkdirs()
+            }
+            val dest = File(importDir, "${stem}_${UUID.randomUUID().toString().take(6)}.$ext")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(dest).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return@withContext null
+            Uri.fromFile(dest)
+        }.getOrNull()
+    }
+
     fun getShareUri(filePath: String): Uri {
         val file = File(filePath)
         return FileProvider.getUriForFile(
@@ -491,19 +614,25 @@ class OfflineMediaEngine(private val context: Context) {
         file: File,
         pageCountOverride: Int? = null,
         widthOverride: Int? = null,
-        heightOverride: Int? = null
+        heightOverride: Int? = null,
+        isEncryptedOverride: Boolean? = null
     ): LibraryFileItem {
         val ext = file.extension.lowercase(Locale.ROOT)
         val isPdf = ext == "pdf"
         var pageCount = pageCountOverride ?: 1
         var width = widthOverride ?: 0
         var height = heightOverride ?: 0
+        var isEncrypted = isEncryptedOverride ?: false
 
         if (isPdf && pageCountOverride == null) {
-            runCatching {
+            try {
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
                     PdfRenderer(pfd).use { renderer -> pageCount = renderer.pageCount }
                 }
+            } catch (_: SecurityException) {
+                isEncrypted = true
+                pageCount = 0
+            } catch (_: Exception) {
             }
         } else if (!isPdf && (width == 0 || height == 0)) {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -522,7 +651,8 @@ class OfflineMediaEngine(private val context: Context) {
             createdAtMillis = file.lastModified(),
             pageCount = pageCount,
             width = width,
-            height = height
+            height = height,
+            isEncrypted = isEncrypted
         )
     }
 

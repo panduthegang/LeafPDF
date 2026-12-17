@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -576,4 +577,5 @@ private fun toolVisuals(tool: StudioTool): Triple<ImageVector, Color, Color> = w
     StudioTool.PDF_TO_IMAGES -> Triple(Icons.Filled.Image, AmberBadgeBg, AmberBadgeInk)
     StudioTool.COMPRESS_IMAGE -> Triple(Icons.Filled.Compress, MintBadgeBg, MintBadgeInk)
     StudioTool.MERGE_PDFS -> Triple(Icons.Filled.MergeType, CoralBadgeBg, ErrorCoral)
+    StudioTool.PROTECT_PDF -> Triple(Icons.Filled.Lock, MintBadgeBg, MintBadgeInk)
 }

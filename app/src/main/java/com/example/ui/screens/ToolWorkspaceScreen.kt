@@ -9,6 +9,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Add
@@ -31,13 +34,20 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,20 +57,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.AlphaFillColor
 import com.example.data.ImageOutputFormat
 import com.example.data.LibraryFileItem
 import com.example.data.PdfMargin
 import com.example.data.PdfPageSize
+import com.example.data.PdfSecurityMode
 import com.example.data.StudioTool
 import com.example.ui.LeafPdfUiState
 import com.example.ui.LeafPdfViewModel
 import com.example.ui.components.EditorialCardShell
 import com.example.ui.components.HeaderCircleButton
+import com.example.ui.components.PillChip
 import com.example.ui.theme.CharcoalInk
 import com.example.ui.theme.MutedGray
 import com.example.ui.theme.PureWhite
+import com.example.ui.theme.SageGlowAccent
 import com.example.ui.theme.SoftPillSurface
 import com.example.ui.theme.SubtleBorder
 import kotlin.math.roundToInt
@@ -252,19 +268,30 @@ fun ToolWorkspaceScreen(
                                 )
                             }
                         }
+                        if (hasItems) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            ImageToolQuickSwitcher(
+                                currentTool = tool,
+                                onSwitch = viewModel::switchImageToolPreservingSelection
+                            )
+                        }
                     } else {
                         val isMulti = tool == StudioTool.MERGE_PDFS
                         Text(
-                            text = if (isMulti) "Select 2+ PDFs to Merge" else "Select a PDF Document",
+                            text = when (tool) {
+                                StudioTool.MERGE_PDFS -> "Select 2+ PDFs to Merge"
+                                StudioTool.PROTECT_PDF -> "Select a PDF to Lock or Unlock"
+                                else -> "Select a PDF Document"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = CharcoalInk
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (isMulti) {
-                                "Choose PDFs from device storage or your LeafPDF Library."
-                            } else {
-                                "Every page will be extracted into crisp offline images."
+                            text = when (tool) {
+                                StudioTool.MERGE_PDFS -> "Choose PDFs from device storage or your LeafPDF Library."
+                                StudioTool.PROTECT_PDF -> "Encrypt any PDF with a password, or unlock a password-protected PDF."
+                                else -> "Every page will be extracted into crisp offline images."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedGray
@@ -299,7 +326,9 @@ fun ToolWorkspaceScreen(
                             )
                         }
 
-                        val libraryPdfs = state.libraryFiles.filter { it.isPdf }
+                        val libraryPdfs = state.libraryFiles.filter {
+                            it.isPdf && (tool == StudioTool.PROTECT_PDF || !it.isEncrypted)
+                        }
                         if (libraryPdfs.isNotEmpty() && (isMulti || state.selectedPdfs.isEmpty())) {
                             Spacer(modifier = Modifier.height(12.dp))
                             LibraryPdfQuickPicker(
@@ -372,6 +401,10 @@ fun ToolWorkspaceScreen(
                     StudioTool.COMPRESS_IMAGE -> state.selectedImages.isNotEmpty()
                     StudioTool.PDF_TO_IMAGES -> state.selectedPdfs.isNotEmpty()
                     StudioTool.MERGE_PDFS -> state.selectedPdfs.size >= 2
+                    StudioTool.PROTECT_PDF -> state.selectedPdfs.isNotEmpty() &&
+                        state.pdfPassword.isNotBlank() &&
+                        (state.pdfSecurityMode == PdfSecurityMode.UNLOCK ||
+                            state.pdfPassword == state.pdfConfirmPassword)
                 } && !state.progress.isProcessing
 
                 val ctaLabel = when (tool) {
@@ -380,6 +413,11 @@ fun ToolWorkspaceScreen(
                     StudioTool.PDF_TO_IMAGES -> "Extract All Pages"
                     StudioTool.COMPRESS_IMAGE -> "Optimize Images"
                     StudioTool.MERGE_PDFS -> "Merge ${state.selectedPdfs.size} PDFs"
+                    StudioTool.PROTECT_PDF -> if (state.pdfSecurityMode == PdfSecurityMode.LOCK) {
+                        "Lock PDF with Password"
+                    } else {
+                        "Unlock PDF"
+                    }
                 }
 
                 Button(
@@ -390,6 +428,7 @@ fun ToolWorkspaceScreen(
                             StudioTool.PDF_TO_IMAGES -> viewModel.runExtractPdfToImages()
                             StudioTool.COMPRESS_IMAGE -> viewModel.runCompressImages()
                             StudioTool.MERGE_PDFS -> viewModel.runMergePdfs()
+                            StudioTool.PROTECT_PDF -> viewModel.runProtectPdf()
                         }
                     },
                     enabled = canRun,
@@ -552,8 +591,157 @@ private fun ToolOptionsCard(
                     color = MutedGray
                 )
             }
+
+            StudioTool.PROTECT_PDF -> {
+                ChipGroupSection(
+                    title = "Action",
+                    items = PdfSecurityMode.entries,
+                    selected = state.pdfSecurityMode,
+                    labelOf = { it.label },
+                    onSelect = viewModel::updatePdfSecurityMode
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                LeafPasswordField(
+                    value = state.pdfPassword,
+                    onValueChange = viewModel::updatePdfPassword,
+                    label = if (state.pdfSecurityMode == PdfSecurityMode.LOCK) {
+                        "Set Password"
+                    } else {
+                        "Enter Current Password"
+                    },
+                    placeholder = "Enter password"
+                )
+                if (state.pdfSecurityMode == PdfSecurityMode.LOCK) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    LeafPasswordField(
+                        value = state.pdfConfirmPassword,
+                        onValueChange = viewModel::updatePdfConfirmPassword,
+                        label = "Confirm Password",
+                        placeholder = "Re-enter password"
+                    )
+                    if (state.pdfConfirmPassword.isNotEmpty() && state.pdfPassword != state.pdfConfirmPassword) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Passwords do not match",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = com.example.ui.theme.ErrorCoral
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Allow Printing & Text Copy",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = CharcoalInk
+                            )
+                            Text(
+                                text = "Recipients with password can print",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedGray
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = state.pdfAllowPrinting,
+                            onCheckedChange = viewModel::updatePdfAllowPrinting,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = PureWhite,
+                                checkedTrackColor = CharcoalInk,
+                                uncheckedThumbColor = CharcoalInk,
+                                uncheckedTrackColor = SoftPillSurface,
+                                uncheckedBorderColor = SageGlowAccent
+                            )
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                LeafTextField(
+                    value = state.pdfProtectOutputName,
+                    onValueChange = viewModel::updatePdfProtectOutputName,
+                    label = "Output Filename (optional)",
+                    placeholder = if (state.pdfSecurityMode == PdfSecurityMode.LOCK) {
+                        "Auto: <name>_locked.pdf"
+                    } else {
+                        "Auto: <name>_unlocked.pdf"
+                    }
+                )
+            }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ImageToolQuickSwitcher(
+    currentTool: StudioTool,
+    onSwitch: (StudioTool) -> Unit
+) {
+    val imageTools = listOf(
+        StudioTool.IMAGES_TO_PDF to "PDF Maker",
+        StudioTool.FORMAT_CONVERTER to "Convert",
+        StudioTool.COMPRESS_IMAGE to "Compress"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "Use these photos with",
+            style = MaterialTheme.typography.labelSmall,
+            color = MutedGray
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            imageTools.forEach { (toolOption, shortLabel) ->
+                PillChip(
+                    label = shortLabel,
+                    selected = currentTool == toolOption,
+                    onClick = { if (currentTool != toolOption) onSwitch(toolOption) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeafPasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String
+) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, style = MaterialTheme.typography.bodySmall) },
+        placeholder = { Text(placeholder, color = MutedGray) },
+        singleLine = true,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (visible) "Hide password" else "Show password",
+                    tint = MutedGray
+                )
+            }
+        },
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = CharcoalInk,
+            unfocusedBorderColor = SubtleBorder,
+            focusedContainerColor = SoftPillSurface.copy(alpha = 0.45f),
+            unfocusedContainerColor = SoftPillSurface.copy(alpha = 0.45f),
+            cursorColor = CharcoalInk
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable

@@ -15,6 +15,7 @@ import com.example.data.LibraryFilter
 import com.example.data.LibrarySort
 import com.example.data.PdfMargin
 import com.example.data.PdfPageSize
+import com.example.data.PdfSecurityMode
 import com.example.data.PreferencesRepository
 import com.example.data.SelectedImageItem
 import com.example.data.SelectedPdfItem
@@ -74,6 +75,12 @@ data class LeafPdfUiState(
     val compressQuality: Int = 75,
     val compressFormat: ImageOutputFormat = ImageOutputFormat.JPG,
     val mergeOutputName: String = "",
+    val pdfSecurityMode: PdfSecurityMode = PdfSecurityMode.LOCK,
+    val pdfPassword: String = "",
+    val pdfConfirmPassword: String = "",
+    val pdfAllowPrinting: Boolean = true,
+    val pdfProtectOutputName: String = "",
+    val pendingSharedPdf: SelectedPdfItem? = null,
     val progress: ProcessingProgress = ProcessingProgress(),
     val toolResult: ToolResult? = null,
     val snackbarMessage: String? = null
@@ -142,11 +149,24 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 pdfOutputName = "",
                 convertBaseName = "",
                 mergeOutputName = "",
+                pdfPassword = "",
+                pdfConfirmPassword = "",
+                pdfProtectOutputName = "",
+                pdfSecurityMode = PdfSecurityMode.LOCK,
+                pdfAllowPrinting = true,
                 pdfPageSize = prefs.defaultPageSize,
                 pdfMargin = prefs.defaultMargin,
                 pdfQuality = prefs.defaultQuality,
                 progress = ProcessingProgress()
             )
+        }
+    }
+
+    fun switchImageToolPreservingSelection(targetTool: StudioTool) {
+        val keptImages = uiState.value.selectedImages
+        openTool(targetTool)
+        if (keptImages.isNotEmpty()) {
+            _state.update { it.copy(selectedImages = keptImages) }
         }
     }
 
@@ -157,6 +177,8 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 selectedImages = emptyList(),
                 selectedPdfs = emptyList(),
                 toolResult = null,
+                pdfPassword = "",
+                pdfConfirmPassword = "",
                 progress = ProcessingProgress()
             )
         }
@@ -241,13 +263,31 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 _state.update { it.copy(snackbarMessage = "Could not open selected PDF.") }
                 return@launch
             }
+            val currentTool = _state.value.activeTool
+            if (currentTool != StudioTool.PROTECT_PDF && inspected.any { it.isEncrypted }) {
+                _state.update {
+                    it.copy(snackbarMessage = "Password-protected PDFs must be unlocked in Lock / Unlock PDF first.")
+                }
+                return@launch
+            }
             _state.update { state ->
-                val updated = if (state.activeTool == StudioTool.PDF_TO_IMAGES) {
+                val updated = if (state.activeTool == StudioTool.PDF_TO_IMAGES ||
+                    state.activeTool == StudioTool.PROTECT_PDF
+                ) {
                     listOf(inspected.first())
                 } else {
                     state.selectedPdfs + inspected
                 }
-                state.copy(selectedPdfs = updated, toolResult = null)
+                val nextMode = if (state.activeTool == StudioTool.PROTECT_PDF && inspected.first().isEncrypted) {
+                    PdfSecurityMode.UNLOCK
+                } else {
+                    state.pdfSecurityMode
+                }
+                state.copy(
+                    selectedPdfs = updated,
+                    pdfSecurityMode = nextMode,
+                    toolResult = null
+                )
             }
         }
     }
@@ -293,6 +333,14 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
     fun updateCompressFormat(format: ImageOutputFormat) = _state.update { it.copy(compressFormat = format) }
 
     fun updateMergeOutputName(name: String) = _state.update { it.copy(mergeOutputName = name) }
+
+    fun updatePdfSecurityMode(mode: PdfSecurityMode) = _state.update {
+        it.copy(pdfSecurityMode = mode, pdfPassword = "", pdfConfirmPassword = "", toolResult = null)
+    }
+    fun updatePdfPassword(value: String) = _state.update { it.copy(pdfPassword = value) }
+    fun updatePdfConfirmPassword(value: String) = _state.update { it.copy(pdfConfirmPassword = value) }
+    fun updatePdfAllowPrinting(allow: Boolean) = _state.update { it.copy(pdfAllowPrinting = allow) }
+    fun updatePdfProtectOutputName(name: String) = _state.update { it.copy(pdfProtectOutputName = name) }
 
     fun runImagesToPdf() {
         val current = uiState.value
@@ -537,15 +585,154 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun runProtectPdf() {
+        val current = uiState.value
+        val pdf = current.selectedPdfs.firstOrNull() ?: return
+        if (current.progress.isProcessing) return
+
+        val pass = current.pdfPassword
+        if (pass.isBlank()) {
+            _state.update { it.copy(snackbarMessage = "Please enter a password.") }
+            return
+        }
+        if (current.pdfSecurityMode == PdfSecurityMode.LOCK && pass != current.pdfConfirmPassword) {
+            _state.update { it.copy(snackbarMessage = "Passwords do not match.") }
+            return
+        }
+
+        viewModelScope.launch {
+            val isLock = current.pdfSecurityMode == PdfSecurityMode.LOCK
+            _state.update {
+                it.copy(
+                    progress = ProcessingProgress(
+                        isProcessing = true,
+                        label = if (isLock) "Encrypting PDF..." else "Unlocking PDF...",
+                        current = 1,
+                        total = 2
+                    ),
+                    toolResult = null
+                )
+            }
+            val stem = pdf.displayName.substringBeforeLast('.').ifBlank { "Document" }
+            val defaultName = if (isLock) "${stem}_locked" else "${stem}_unlocked"
+            val outName = current.pdfProtectOutputName.ifBlank { defaultName }
+
+            runCatching {
+                if (isLock) {
+                    engine.lockPdf(
+                        pdfUri = pdf.uri,
+                        outputName = outName,
+                        password = pass,
+                        allowPrinting = current.pdfAllowPrinting,
+                        autoExport = current.preferences.autoExportToDeviceFolders
+                    )
+                } else {
+                    engine.unlockPdf(
+                        pdfUri = pdf.uri,
+                        outputName = outName,
+                        password = pass,
+                        autoExport = current.preferences.autoExportToDeviceFolders
+                    )
+                }
+            }.onSuccess { created ->
+                refreshLibrary()
+                _state.update {
+                    it.copy(
+                        progress = ProcessingProgress(),
+                        pdfPassword = "",
+                        pdfConfirmPassword = "",
+                        toolResult = ToolResult(
+                            title = if (isLock) "PDF Locked" else "PDF Unlocked",
+                            summary = "${created.name} • ${formatFileSize(created.sizeBytes)}",
+                            createdItems = listOf(created)
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _state.update {
+                    it.copy(
+                        progress = ProcessingProgress(),
+                        snackbarMessage = err.message ?: "Operation failed."
+                    )
+                }
+            }
+        }
+    }
+
+    fun handleIncomingShare(imageUris: List<Uri>, pdfUris: List<Uri>) {
+        if (imageUris.isEmpty() && pdfUris.isEmpty()) return
+        viewModelScope.launch {
+            if (imageUris.isNotEmpty()) {
+                val cached = imageUris.mapNotNull { engine.persistIncomingUriToCache(it, isPdfHint = false) }
+                val inspected = cached.mapNotNull { engine.inspectImageUri(it) }
+                if (inspected.isNotEmpty()) {
+                    openTool(StudioTool.IMAGES_TO_PDF)
+                    _state.update {
+                        it.copy(
+                            selectedImages = inspected,
+                            snackbarMessage = "${inspected.size} photo(s) loaded from Share Sheet"
+                        )
+                    }
+                }
+            } else if (pdfUris.size >= 2) {
+                val cached = pdfUris.mapNotNull { engine.persistIncomingUriToCache(it, isPdfHint = true) }
+                val inspected = cached.mapNotNull { engine.inspectPdfUri(it) }.filter { !it.isEncrypted }
+                if (inspected.size >= 2) {
+                    openTool(StudioTool.MERGE_PDFS)
+                    _state.update {
+                        it.copy(
+                            selectedPdfs = inspected,
+                            snackbarMessage = "${inspected.size} PDFs ready to merge"
+                        )
+                    }
+                } else {
+                    _state.update { it.copy(snackbarMessage = "Unlock encrypted PDFs individually before merging.") }
+                }
+            } else if (pdfUris.size == 1) {
+                val cached = engine.persistIncomingUriToCache(pdfUris.first(), isPdfHint = true)
+                val inspected = cached?.let { engine.inspectPdfUri(it) }
+                if (inspected != null) {
+                    if (inspected.isEncrypted) {
+                        openTool(StudioTool.PROTECT_PDF)
+                        _state.update {
+                            it.copy(
+                                selectedPdfs = listOf(inspected),
+                                pdfSecurityMode = PdfSecurityMode.UNLOCK
+                            )
+                        }
+                    } else {
+                        _state.update { it.copy(pendingSharedPdf = inspected) }
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissPendingSharedPdf() {
+        _state.update { it.copy(pendingSharedPdf = null) }
+    }
+
+    fun routePendingSharedPdfTo(tool: StudioTool) {
+        val pdf = _state.value.pendingSharedPdf ?: return
+        _state.update { it.copy(pendingSharedPdf = null) }
+        openTool(tool)
+        _state.update {
+            it.copy(
+                selectedPdfs = listOf(pdf),
+                pdfSecurityMode = if (pdf.isEncrypted) PdfSecurityMode.UNLOCK else PdfSecurityMode.LOCK
+            )
+        }
+    }
+
     fun openPreview(item: LibraryFileItem) {
         _state.update {
             it.copy(
                 previewItem = item,
                 previewPdfPages = emptyList(),
-                isLoadingPreviewPages = item.isPdf
+                isLoadingPreviewPages = item.isPdf && !item.isEncrypted
             )
         }
-        if (item.isPdf) {
+        if (item.isPdf && !item.isEncrypted) {
             viewModelScope.launch {
                 val pagesToRender = item.pageCount.coerceAtMost(12)
                 val bitmaps = mutableListOf<Bitmap>()
@@ -572,6 +759,13 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         if (!item.isPdf) return
         closePreview()
         openTool(StudioTool.PDF_TO_IMAGES)
+        addLibraryPdfToTool(item)
+    }
+
+    fun sendToProtectPdf(item: LibraryFileItem) {
+        if (!item.isPdf) return
+        closePreview()
+        openTool(StudioTool.PROTECT_PDF)
         addLibraryPdfToTool(item)
     }
 

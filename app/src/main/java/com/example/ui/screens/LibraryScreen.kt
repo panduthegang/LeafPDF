@@ -387,7 +387,8 @@ private fun LibraryFileCard(
                         )
                     }
                     val detail = if (item.isPdf) {
-                        "${item.pageCount} pg • ${formatFileSize(item.sizeBytes)}"
+                        val prefix = if (item.isEncrypted) "Locked" else "${item.pageCount} pg"
+                        "$prefix • ${formatFileSize(item.sizeBytes)}"
                     } else if (item.width > 0 && item.height > 0) {
                         "${item.width}×${item.height} • ${formatFileSize(item.sizeBytes)}"
                     } else {

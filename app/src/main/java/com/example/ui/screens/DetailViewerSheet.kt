@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
@@ -67,6 +69,7 @@ fun DetailViewerSheet(
     onShare: (LibraryFileItem) -> Unit,
     onSaveAs: (LibraryFileItem) -> Unit,
     onExtractPdfImages: (LibraryFileItem) -> Unit,
+    onProtectPdf: (LibraryFileItem) -> Unit,
     onConvertImage: (LibraryFileItem) -> Unit,
     onDelete: (LibraryFileItem) -> Unit
 ) {
@@ -103,7 +106,7 @@ fun DetailViewerSheet(
             MetaBadge(item.extension)
             MetaBadge(formatFileSize(item.sizeBytes))
             if (item.isPdf) {
-                MetaBadge("${item.pageCount} page(s)")
+                MetaBadge(if (item.isEncrypted) "Locked" else "${item.pageCount} page(s)")
             } else if (item.width > 0 && item.height > 0) {
                 MetaBadge("${item.width} × ${item.height}")
             }
@@ -151,7 +154,11 @@ fun DetailViewerSheet(
         ) {
             OutlinedButton(
                 onClick = {
-                    if (item.isPdf) onExtractPdfImages(item) else onConvertImage(item)
+                    when {
+                        item.isPdf && item.isEncrypted -> onProtectPdf(item)
+                        item.isPdf -> onExtractPdfImages(item)
+                        else -> onConvertImage(item)
+                    }
                 },
                 shape = RoundedCornerShape(50),
                 border = BorderStroke(1.dp, SubtleBorder),
@@ -159,17 +166,43 @@ fun DetailViewerSheet(
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
-                    imageVector = if (item.isPdf) Icons.Filled.Image else Icons.Filled.SwapHoriz,
+                    imageVector = when {
+                        item.isPdf && item.isEncrypted -> Icons.Filled.LockOpen
+                        item.isPdf -> Icons.Filled.Image
+                        else -> Icons.Filled.SwapHoriz
+                    },
                     contentDescription = null,
                     tint = CharcoalInk,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (item.isPdf) "Extract Pages" else "Convert Format",
+                    text = when {
+                        item.isPdf && item.isEncrypted -> "Unlock PDF"
+                        item.isPdf -> "Extract Pages"
+                        else -> "Convert Format"
+                    },
                     style = MaterialTheme.typography.labelLarge,
-                    color = CharcoalInk
+                    color = CharcoalInk,
+                    maxLines = 1,
+                    softWrap = false
                 )
+            }
+
+            if (item.isPdf && !item.isEncrypted) {
+                OutlinedButton(
+                    onClick = { onProtectPdf(item) },
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, SubtleBorder),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Lock PDF",
+                        tint = CharcoalInk,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
 
             OutlinedButton(
@@ -196,7 +229,31 @@ fun DetailViewerSheet(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (isLoadingPdfPages) {
+            if (item.isEncrypted) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MintBadgeBg,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = MintBadgeInk,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "This PDF is password-protected. Tap Unlock PDF above and enter your password to preview or extract pages.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MintBadgeInk
+                        )
+                    }
+                }
+            } else if (isLoadingPdfPages) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

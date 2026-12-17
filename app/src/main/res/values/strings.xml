@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">LeafPDF</string>
+    <string name="share_target_label">Send to LeafPDF</string>
 </resources>

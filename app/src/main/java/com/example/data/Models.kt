@@ -78,7 +78,18 @@ enum class StudioTool(
         title = "Merge PDFs",
         subtitle = "Reorder and join multiple PDF documents into one unified file",
         badge = "Combiner"
+    ),
+    PROTECT_PDF(
+        title = "Lock / Unlock PDF",
+        subtitle = "Password-protect sensitive PDFs or remove an existing lock offline",
+        badge = "Security"
     )
+}
+
+@Immutable
+enum class PdfSecurityMode(val label: String) {
+    LOCK("Lock PDF"),
+    UNLOCK("Unlock PDF")
 }
 
 @Immutable
@@ -112,7 +123,8 @@ data class SelectedPdfItem(
     val uri: Uri,
     val displayName: String,
     val pageCount: Int,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val isEncrypted: Boolean = false
 )
 
 @Immutable
@@ -126,7 +138,8 @@ data class LibraryFileItem(
     val createdAtMillis: Long,
     val pageCount: Int = 1,
     val width: Int = 0,
-    val height: Int = 0
+    val height: Int = 0,
+    val isEncrypted: Boolean = false
 )
 
 @Immutable
