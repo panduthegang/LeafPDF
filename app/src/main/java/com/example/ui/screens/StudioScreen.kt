@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -128,7 +130,9 @@ fun StudioScreen(
                                     Text(
                                         text = "100% OFFLINE STUDIO",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MintBadgeInk
+                                        color = MintBadgeInk,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -205,37 +209,11 @@ fun StudioScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatPill("${state.totalPdfsCount} PDFs")
-                            StatPill("${state.totalImagesCount} Images")
-                        }
-                        Button(
-                            onClick = { onOpenTool(StudioTool.IMAGES_TO_PDF) },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CharcoalInk,
-                                contentColor = PureWhite
-                            ),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                            modifier = Modifier.testTag("hero_create_pdf_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.AddPhotoAlternate,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Make PDF",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
+                    HeroBottomActionRow(
+                        pdfsCount = state.totalPdfsCount,
+                        imagesCount = state.totalImagesCount,
+                        onMakePdf = { onOpenTool(StudioTool.IMAGES_TO_PDF) }
+                    )
                 }
             }
 
@@ -308,6 +286,53 @@ fun StudioScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HeroBottomActionRow(
+    pdfsCount: Int,
+    imagesCount: Int,
+    onMakePdf: () -> Unit
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.align(Alignment.CenterVertically)
+        ) {
+            StatPill("$pdfsCount PDFs")
+            StatPill("$imagesCount Images")
+        }
+        Button(
+            onClick = onMakePdf,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CharcoalInk,
+                contentColor = PureWhite
+            ),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier
+                .align(Alignment.CenterVertically)
+                .testTag("hero_create_pdf_button")
+        ) {
+            Icon(
+                imageVector = Icons.Filled.AddPhotoAlternate,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Make PDF",
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
 @Composable
 private fun StatPill(text: String) {
     Surface(
@@ -318,11 +343,14 @@ private fun StatPill(text: String) {
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = CharcoalInk,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ToolActionCard(
     tool: StudioTool,
@@ -355,28 +383,34 @@ private fun ToolActionCard(
             Spacer(modifier = Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = tool.title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = CharcoalInk
+                        color = CharcoalInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = badgeBg
+                        color = badgeBg,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
                         Text(
                             text = tool.badge,
                             style = MaterialTheme.typography.labelSmall,
                             color = badgeInk,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = tool.subtitle,
                     style = MaterialTheme.typography.bodySmall,

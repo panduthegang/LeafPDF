@@ -300,6 +300,7 @@ fun PillChip(
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) PureWhite else CharcoalInk,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }

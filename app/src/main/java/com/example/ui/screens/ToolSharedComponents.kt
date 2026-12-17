@@ -402,7 +402,7 @@ fun ToolResultCard(
                 ) {
                     Icon(Icons.Filled.Visibility, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Preview", style = MaterialTheme.typography.labelLarge)
+                    Text("Preview", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = { onShare(primary) },
@@ -413,7 +413,7 @@ fun ToolResultCard(
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null, tint = CharcoalInk, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Share", style = MaterialTheme.typography.labelLarge, color = CharcoalInk)
+                    Text("Share", style = MaterialTheme.typography.labelLarge, color = CharcoalInk, maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = { onSaveAs(primary) },

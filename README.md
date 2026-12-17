@@ -1,22 +1,166 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+<p align="center">
+  <img src="docs/leafpdf_banner.jpg" alt="LeafPDF — Offline PDF & Image Studio" width="100%" />
+</p>
 
-# Run and deploy your AI Studio app
+<h1 align="center">LeafPDF</h1>
 
-This contains everything you need to run your app locally.
+<p align="center">
+  <strong>100% Offline Android PDF Maker &amp; Image Utility Studio</strong><br />
+  Crafted with Jetpack Compose, Material 3, and a calm sage-mint editorial design system.
+</p>
 
-View your app in AI Studio: https://ai.studio/apps/892913b1-ce13-4dfb-a7b6-800fc2355d5d
+<p align="center">
+  <a href="https://github.com/panduthegang/LeafPDF/actions/workflows/build-apk.yml">
+    <img src="https://github.com/panduthegang/LeafPDF/actions/workflows/build-apk.yml/badge.svg" alt="Build Android APK" />
+  </a>
+  <a href="https://github.com/panduthegang/LeafPDF/releases">
+    <img src="https://img.shields.io/github/v/release/panduthegang/LeafPDF?color=1B3C2B&label=Download%20APK" alt="Download APK" />
+  </a>
+  <img src="https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-6C727A" alt="Min SDK 24" />
+  <img src="https://img.shields.io/badge/Offline-100%25%20On--Device-2E7D52" alt="100% Offline" />
+</p>
 
-## Run Locally
+---
 
-**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
+## Overview
 
+**LeafPDF** lets you create multi-page PDFs from photos, convert between image formats (`JPG`, `PNG`, `WEBP`), extract PDF pages to images, compress/resize photos, and merge multiple PDFs — **completely offline** with zero cloud uploads, zero ads, and zero broad storage permissions.
 
-1. Open Android Studio
-2. Select **Open** and choose the directory containing this project
-3. Allow Android Studio to fix any incompatibilities as it imports the project.
-4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
-5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
-6. Run the app on an emulator or physical device
-7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
+All created files are stored cleanly in your in-app **Library** and can also be auto-exported to your device's `Documents/LeafPDF` and `Pictures/LeafPDF` folders, shared via system sharesheet, or saved anywhere with **Save Copy As**.
+
+---
+
+## Features
+
+- **Images to PDF (Multi-Page PDF Maker)**
+  - Pick 1 or multiple images via the zero-permission Android Photo Picker (`PickMultipleVisualMedia`).
+  - Reorder pages up/down, rotate individual photos by 90°, and automatically normalize EXIF camera orientation.
+  - Customize output filename, page size (**A4**, **US Letter**, **Fit Image**), margins (**None**, **Compact**, **Standard**), and image quality.
+- **Format Converter (`JPG` / `PNG` / `WEBP`)**
+  - Batch convert photos offline with adjustable output quality.
+  - Choose background fill (**Pure White**, **Soft Sage**, or **Charcoal**) when flattening transparent PNGs to JPG.
+- **PDF to Images (Page Extractor)**
+  - Pick any PDF from device storage or directly from your LeafPDF Library.
+  - Render every page cleanly into **PNG** or **JPG** images at **Standard** or **Crisp High DPI**.
+- **Compress & Resize Image**
+  - Scale image dimensions (`100%`, `75%`, `50%`) and tune compression quality (`25%–95%`) with live before-and-after savings (`MB → KB • % saved`).
+- **Merge PDFs**
+  - Select 2+ PDFs, reorder them, view total combined page count, and merge into a single PDF document offline.
+- **Offline Library & Draggable Preview Sheet**
+  - Search by filename, filter by `All Files`, `PDFs`, or `Images`, and sort by Newest, Largest, or Name A–Z.
+  - Tap any PDF to preview rendered pages inside a smooth Material 3 bottom sheet, or rename, share, extract, convert, and delete files.
+- **Persistent Preferences**
+  - Configure default PDF page size, margins, quality, and auto-export toggle via Jetpack DataStore.
+
+---
+
+## Design System
+
+LeafPDF follows a warm **Sage-Mint Editorial** Material 3 design system:
+- **Canvas**: Vertical atmospheric gradient (`#F5F7F4` → `#EFF4EE` → `#C8E2CA`) with crisp `#FFFFFF` `26.dp` cards and `#E5E8E3` hairline borders.
+- **Typography**: Bundled local **Plus Jakarta Sans** (`res/font/plus_jakarta_sans.ttf`).
+- **Navigation**: Floating pill bottom bar with spring scale transitions and radial mint active halo (`#B8DFBC` → `#F3FAF3`).
+- **Adaptive & Edge-to-Edge**: Full `enableEdgeToEdge()` support, `48.dp` accessible touch targets, and `FlowRow` responsive badges across compact phones and tablets.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Language** | Kotlin |
+| **UI Framework** | Jetpack Compose + Material Design 3 |
+| **Architecture** | MVVM (`AndroidViewModel` + `StateFlow` / `collectAsStateWithLifecycle`) |
+| **PDF Engine** | Android `android.graphics.pdf.PdfDocument` & `PdfRenderer` |
+| **Image Processing** | `BitmapFactory`, `Bitmap.compress`, `android.media.ExifInterface` |
+| **Media & Storage** | Android Photo Picker, Storage Access Framework (`OpenDocument` / `CreateDocument`), `MediaStore`, `FileProvider` |
+| **Image Loading** | Coil Compose (`2.7.0`) with downsampled `ImageRequest` |
+| **Preferences** | Jetpack DataStore (`androidx.datastore:datastore-preferences`) |
+| **Concurrency** | Kotlin Coroutines (`Dispatchers.IO`) |
+| **CI / CD** | GitHub Actions (`ubuntu-latest`, JDK 21, auto APK artifact & GitHub Release) |
+
+---
+
+## Getting Started
+
+### Option 1: Download Pre-built APK
+1. Go to the **[Releases](https://github.com/panduthegang/LeafPDF/releases)** page of this repository.
+2. Download the latest `LeafPDF-v1.0.x.apk`.
+3. Install it on any Android 7.0+ (API 24+) device.
+
+### Option 2: Build Locally from Source
+
+#### Prerequisites
+- **Android Studio** (Ladybug or newer) with **JDK 21**
+- **Android SDK** (Compile SDK 36, Min SDK 24)
+
+#### Setup & Run
+```bash
+# 1. Clone the repository
+git clone https://github.com/panduthegang/LeafPDF.git
+cd LeafPDF
+
+# 2. Make the Gradle wrapper executable (macOS / Linux)
+chmod +x gradlew
+
+# 3. Build the debug APK
+./gradlew assembleDebug
+```
+
+The compiled APK will be generated at:
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+To install directly onto a connected device via ADB:
+```bash
+./gradlew installDebug
+```
+
+---
+
+## Project Structure
+
+```text
+LeafPDF/
+├── .github/workflows/
+│   └── build-apk.yml                # GitHub Actions CI to build & release debug APK
+├── docs/
+│   └── leafpdf_banner.jpg           # Repository showcase banner
+├── app/src/main/
+│   ├── AndroidManifest.xml          # FileProvider & zero-storage-permission manifest
+│   ├── java/com/example/
+│   │   ├── MainActivity.kt          # Edge-to-edge host, splash, floating pill nav & overlays
+│   │   ├── data/
+│   │   │   ├── Models.kt            # Immutable state, enums & tool models
+│   │   │   └── PreferencesRepository.kt
+│   │   ├── engine/
+│   │   │   └── OfflineMediaEngine.kt # Offline PDF/image conversion, merge & extraction
+│   │   └── ui/
+│   │       ├── LeafPdfViewModel.kt
+│   │       ├── Formatting.kt
+│   │       ├── components/DesignSystem.kt
+│   │       ├── screens/
+│   │       │   ├── StudioScreen.kt
+│   │       │   ├── ToolWorkspaceScreen.kt
+│   │       │   ├── ToolSharedComponents.kt
+│   │       │   ├── LibraryScreen.kt
+│   │       │   ├── DetailViewerSheet.kt
+│   │       │   └── SettingsScreen.kt
+│   │       └── theme/
+│   │           ├── Color.kt
+│   │           ├── Theme.kt
+│   │           └── Type.kt
+│   └── res/
+│       ├── font/plus_jakarta_sans.ttf
+│       └── xml/file_paths.xml
+└── README.md
+```
+
+---
+
+## Privacy & Permissions
+
+LeafPDF is designed with privacy-first offline principles:
+- **Zero Storage Permissions**: Uses the system Android Photo Picker and Storage Access Framework (`OpenDocument` / `CreateDocument`) rather than requesting `READ_EXTERNAL_STORAGE` or `READ_MEDIA_IMAGES`.
+- **Zero Network Calls**: Every PDF and image operation executes locally on your device.

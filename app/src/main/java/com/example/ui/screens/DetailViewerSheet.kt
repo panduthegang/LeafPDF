@@ -265,6 +265,8 @@ private fun MetaBadge(text: String) {
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = CharcoalInk,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }

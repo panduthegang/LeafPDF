@@ -381,6 +381,8 @@ private fun LibraryFileCard(
                             text = item.extension,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = if (item.isPdf) ErrorCoral else SkyBadgeInk,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
