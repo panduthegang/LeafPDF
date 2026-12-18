@@ -49,6 +49,8 @@ All created files are stored cleanly in your in-app **Library** and can also be 
   - Scale image dimensions (`100%`, `75%`, `50%`) and tune compression quality (`25%–95%`) with live before-and-after savings (`MB → KB • % saved`).
 - **Merge PDFs**
   - Select 2+ PDFs, reorder them, view total combined page count, and merge into a single PDF document offline.
+- **Split PDF**
+  - Split any multi-page PDF into your chosen number of output PDFs using custom page ranges (`From – To`), single-page extraction, or one-tap **1 Page Each** / **Auto-Fill Evenly** helpers while preserving lossless text and layout.
 - **Compress PDF (50+ MB → 1–2 MB Offline Shrinker)**
   - Choose between **Balanced** (recompresses embedded images via `pdfbox-android` while keeping selectable PDF text intact), **Under 2 MB**, or **Under 1 MB** targets for strict portal/form uploads.
   - Uses memory-safe single-page streaming and adaptive JPEG byte-budget optimization when heavy scanned or vector PDFs must hit a strict `1 MB` or `2 MB` cap.

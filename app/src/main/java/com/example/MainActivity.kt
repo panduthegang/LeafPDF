@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
@@ -340,6 +341,7 @@ private fun LeafPdfAppRoot(
                         onShare = handleShare,
                         onSaveAs = handleSaveAs,
                         onExtractPdfImages = viewModel::sendToPdfToImages,
+                        onSplitPdf = viewModel::sendToSplitPdf,
                         onCompressPdf = viewModel::sendToCompressPdf,
                         onProtectPdf = viewModel::sendToProtectPdf,
                         onConvertImage = viewModel::sendToFormatConverter,
@@ -423,6 +425,17 @@ private fun SharedPdfRouteDialog(
                     testTag = "share_route_compress_pdf",
                     onClick = { onRouteTo(StudioTool.COMPRESS_PDF) }
                 )
+                if (pdf.pageCount >= 2) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    ShareRouteOptionButton(
+                        title = "Split PDF Pages",
+                        subtitle = "Divide into multiple PDFs by page range",
+                        icon = Icons.Filled.CallSplit,
+                        isPrimary = false,
+                        testTag = "share_route_split_pdf",
+                        onClick = { onRouteTo(StudioTool.SPLIT_PDF) }
+                    )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 ShareRouteOptionButton(
                     title = "Lock with Password",

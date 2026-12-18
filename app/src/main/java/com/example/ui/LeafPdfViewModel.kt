@@ -21,6 +21,7 @@ import com.example.data.PdfSecurityMode
 import com.example.data.PreferencesRepository
 import com.example.data.SelectedImageItem
 import com.example.data.SelectedPdfItem
+import com.example.data.SplitPdfPart
 import com.example.data.StudioTool
 import com.example.data.UserPreferences
 import com.example.engine.OfflineMediaEngine
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 @Immutable
 data class ProcessingProgress(
@@ -81,6 +83,8 @@ data class LeafPdfUiState(
     val compressQuality: Int = 75,
     val compressFormat: ImageOutputFormat = ImageOutputFormat.JPG,
     val mergeOutputName: String = "",
+    val splitPdfCountInput: String = "2",
+    val splitPdfParts: List<SplitPdfPart> = emptyList(),
     val compressPdfPreset: PdfCompressionPreset = PdfCompressionPreset.BALANCED,
     val compressPdfOutputName: String = "",
     val pdfSecurityMode: PdfSecurityMode = PdfSecurityMode.LOCK,
@@ -201,6 +205,8 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 pdfOutputName = "",
                 convertBaseName = "",
                 mergeOutputName = "",
+                splitPdfCountInput = "2",
+                splitPdfParts = emptyList(),
                 compressPdfPreset = PdfCompressionPreset.BALANCED,
                 compressPdfOutputName = "",
                 pdfPassword = "",
@@ -230,6 +236,8 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 activeTool = null,
                 selectedImages = emptyList(),
                 selectedPdfs = emptyList(),
+                splitPdfCountInput = "2",
+                splitPdfParts = emptyList(),
                 toolResult = null,
                 pdfPassword = "",
                 pdfConfirmPassword = "",
@@ -325,10 +333,11 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 return@launch
             }
             _state.update { state ->
-                val updated = if (state.activeTool == StudioTool.PDF_TO_IMAGES ||
+                val isSinglePdfTool = state.activeTool == StudioTool.PDF_TO_IMAGES ||
                     state.activeTool == StudioTool.PROTECT_PDF ||
-                    state.activeTool == StudioTool.COMPRESS_PDF
-                ) {
+                    state.activeTool == StudioTool.COMPRESS_PDF ||
+                    state.activeTool == StudioTool.SPLIT_PDF
+                val updated = if (isSinglePdfTool) {
                     listOf(inspected.first())
                 } else {
                     state.selectedPdfs + inspected
@@ -338,9 +347,17 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     state.pdfSecurityMode
                 }
+                val firstPdf = updated.firstOrNull()
+                val nextSplitParts = if (state.activeTool == StudioTool.SPLIT_PDF && firstPdf != null) {
+                    buildEvenSplitParts(firstPdf.pageCount, count = 2)
+                } else {
+                    state.splitPdfParts
+                }
                 state.copy(
                     selectedPdfs = updated,
                     pdfSecurityMode = nextMode,
+                    splitPdfCountInput = if (state.activeTool == StudioTool.SPLIT_PDF) "2" else state.splitPdfCountInput,
+                    splitPdfParts = nextSplitParts,
                     toolResult = null
                 )
             }
@@ -388,6 +405,144 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
     fun updateCompressFormat(format: ImageOutputFormat) = _state.update { it.copy(compressFormat = format) }
 
     fun updateMergeOutputName(name: String) = _state.update { it.copy(mergeOutputName = name) }
+
+    fun updateSplitPdfCountInput(raw: String) {
+        val digitsOnly = raw.filter { it.isDigit() }.take(2)
+        val totalPages = uiState.value.selectedPdfs.firstOrNull()?.pageCount ?: 0
+        val maxParts = totalPages.coerceAtMost(30)
+        val parsed = digitsOnly.toIntOrNull()
+        _state.update { state ->
+            val updatedParts = if (totalPages >= 2 && parsed != null && parsed >= 2) {
+                val clampedCount = parsed.coerceIn(2, maxParts.coerceAtLeast(2))
+                buildEvenSplitParts(totalPages, clampedCount)
+            } else {
+                state.splitPdfParts
+            }
+            val effectiveInput = if (totalPages >= 2 && parsed != null && parsed > maxParts) {
+                maxParts.toString()
+            } else {
+                digitsOnly
+            }
+            state.copy(
+                splitPdfCountInput = effectiveInput,
+                splitPdfParts = updatedParts,
+                toolResult = null
+            )
+        }
+    }
+
+    fun stepSplitPdfCount(delta: Int) {
+        val totalPages = uiState.value.selectedPdfs.firstOrNull()?.pageCount ?: return
+        if (totalPages < 2) return
+        val maxParts = totalPages.coerceAtMost(30)
+        val currentCount = uiState.value.splitPdfParts.size.coerceAtLeast(2)
+        val nextCount = (currentCount + delta).coerceIn(2, maxParts)
+        _state.update {
+            it.copy(
+                splitPdfCountInput = nextCount.toString(),
+                splitPdfParts = buildEvenSplitParts(totalPages, nextCount),
+                toolResult = null
+            )
+        }
+    }
+
+    fun splitAllPagesIndividually() {
+        val totalPages = uiState.value.selectedPdfs.firstOrNull()?.pageCount ?: return
+        if (totalPages < 2) return
+        val count = totalPages.coerceAtMost(30)
+        val parts = (1..count).map { pageNum ->
+            SplitPdfPart(
+                id = UUID.randomUUID().toString(),
+                singlePageOnly = true,
+                fromPageInput = pageNum.toString(),
+                toPageInput = pageNum.toString()
+            )
+        }
+        _state.update {
+            it.copy(
+                splitPdfCountInput = count.toString(),
+                splitPdfParts = parts,
+                toolResult = null
+            )
+        }
+    }
+
+    fun autoDistributeSplitParts() {
+        val totalPages = uiState.value.selectedPdfs.firstOrNull()?.pageCount ?: return
+        if (totalPages < 2) return
+        val maxParts = totalPages.coerceAtMost(30)
+        val count = (uiState.value.splitPdfCountInput.toIntOrNull() ?: uiState.value.splitPdfParts.size)
+            .coerceIn(2, maxParts)
+        _state.update {
+            it.copy(
+                splitPdfCountInput = count.toString(),
+                splitPdfParts = buildEvenSplitParts(totalPages, count),
+                toolResult = null
+            )
+        }
+    }
+
+    fun toggleSplitPartSinglePage(partId: String, singlePageOnly: Boolean) {
+        _state.update { state ->
+            state.copy(
+                splitPdfParts = state.splitPdfParts.map { part ->
+                    if (part.id != partId) part
+                    else {
+                        val syncedTo = if (!singlePageOnly && part.toPageInput.isBlank()) {
+                            part.fromPageInput
+                        } else if (!singlePageOnly &&
+                            (part.toPageInput.toIntOrNull() ?: 0) < (part.fromPageInput.toIntOrNull() ?: 1)
+                        ) {
+                            part.fromPageInput
+                        } else {
+                            part.toPageInput
+                        }
+                        part.copy(singlePageOnly = singlePageOnly, toPageInput = syncedTo)
+                    }
+                },
+                toolResult = null
+            )
+        }
+    }
+
+    fun updateSplitPartFromPage(partId: String, value: String) {
+        val digits = value.filter { it.isDigit() }.take(5)
+        _state.update { state ->
+            state.copy(
+                splitPdfParts = state.splitPdfParts.map { part ->
+                    if (part.id != partId) part
+                    else part.copy(
+                        fromPageInput = digits,
+                        toPageInput = if (part.singlePageOnly) digits else part.toPageInput
+                    )
+                },
+                toolResult = null
+            )
+        }
+    }
+
+    fun updateSplitPartToPage(partId: String, value: String) {
+        val digits = value.filter { it.isDigit() }.take(5)
+        _state.update { state ->
+            state.copy(
+                splitPdfParts = state.splitPdfParts.map { part ->
+                    if (part.id != partId) part else part.copy(toPageInput = digits)
+                },
+                toolResult = null
+            )
+        }
+    }
+
+    fun updateSplitPartCustomName(partId: String, value: String) {
+        _state.update { state ->
+            state.copy(
+                splitPdfParts = state.splitPdfParts.map { part ->
+                    if (part.id != partId) part else part.copy(customName = value)
+                },
+                toolResult = null
+            )
+        }
+    }
 
     fun updateCompressPdfPreset(preset: PdfCompressionPreset) = _state.update { it.copy(compressPdfPreset = preset) }
     fun updateCompressPdfOutputName(name: String) = _state.update { it.copy(compressPdfOutputName = name) }
@@ -643,6 +798,64 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun runSplitPdf() {
+        val current = uiState.value
+        val pdf = current.selectedPdfs.firstOrNull() ?: return
+        if (current.progress.isProcessing || pdf.pageCount < 2) return
+
+        val resolvedParts = mutableListOf<Pair<IntRange, String>>()
+        for ((idx, part) in current.splitPdfParts.withIndex()) {
+            val err = part.validationError(pdf.pageCount)
+            if (err != null) {
+                _state.update { it.copy(snackbarMessage = "PDF ${idx + 1}: $err") }
+                return
+            }
+            val range = part.resolveRange(pdf.pageCount) ?: return
+            resolvedParts += range to part.customName
+        }
+        if (resolvedParts.isEmpty()) return
+
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    progress = ProcessingProgress(true, "Splitting PDF...", 0, resolvedParts.size),
+                    toolResult = null
+                )
+            }
+            runCatching {
+                engine.splitPdf(
+                    pdfUri = pdf.uri,
+                    parts = resolvedParts,
+                    autoExport = current.preferences.autoExportToDeviceFolders
+                ) { done, total ->
+                    _state.update {
+                        it.copy(progress = ProcessingProgress(true, "Creating PDF $done of $total...", done, total))
+                    }
+                }
+            }.onSuccess { created ->
+                refreshLibrary()
+                val totalBytes = created.sumOf { it.sizeBytes }
+                _state.update {
+                    it.copy(
+                        progress = ProcessingProgress(),
+                        toolResult = ToolResult(
+                            title = "Split into ${created.size} PDFs",
+                            summary = "${created.sumOf { f -> f.pageCount }} pages total • ${formatFileSize(totalBytes)}",
+                            createdItems = created
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _state.update {
+                    it.copy(
+                        progress = ProcessingProgress(),
+                        snackbarMessage = err.message ?: "Could not split selected PDF."
+                    )
+                }
+            }
+        }
+    }
+
     fun runCompressPdf() {
         val current = uiState.value
         val pdf = current.selectedPdfs.firstOrNull() ?: return
@@ -824,7 +1037,13 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         _state.update {
             it.copy(
                 selectedPdfs = listOf(pdf),
-                pdfSecurityMode = if (pdf.isEncrypted) PdfSecurityMode.UNLOCK else PdfSecurityMode.LOCK
+                pdfSecurityMode = if (pdf.isEncrypted) PdfSecurityMode.UNLOCK else PdfSecurityMode.LOCK,
+                splitPdfCountInput = "2",
+                splitPdfParts = if (tool == StudioTool.SPLIT_PDF) {
+                    buildEvenSplitParts(pdf.pageCount, count = 2)
+                } else {
+                    emptyList()
+                }
             )
         }
     }
@@ -878,6 +1097,13 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
         if (!item.isPdf || item.isEncrypted) return
         closePreview()
         openTool(StudioTool.COMPRESS_PDF)
+        addLibraryPdfToTool(item)
+    }
+
+    fun sendToSplitPdf(item: LibraryFileItem) {
+        if (!item.isPdf || item.isEncrypted || item.pageCount < 2) return
+        closePreview()
+        openTool(StudioTool.SPLIT_PDF)
         addLibraryPdfToTool(item)
     }
 
@@ -987,5 +1213,27 @@ class LeafPdfViewModel(application: Application) : AndroidViewModel(application)
             LibrarySort.LARGEST -> filtered.sortedByDescending { it.sizeBytes }
             LibrarySort.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
         }
+    }
+
+    private fun buildEvenSplitParts(totalPages: Int, count: Int): List<SplitPdfPart> {
+        if (totalPages < 2) return emptyList()
+        val n = count.coerceIn(2, totalPages.coerceAtMost(30))
+        val baseSize = totalPages / n
+        val remainder = totalPages % n
+        val parts = mutableListOf<SplitPdfPart>()
+        var cursor = 1
+        for (i in 0 until n) {
+            val size = baseSize + if (i < remainder) 1 else 0
+            val start = cursor
+            val end = (start + size - 1).coerceAtMost(totalPages)
+            parts += SplitPdfPart(
+                id = UUID.randomUUID().toString(),
+                singlePageOnly = start == end,
+                fromPageInput = start.toString(),
+                toPageInput = end.toString()
+            )
+            cursor = end + 1
+        }
+        return parts
     }
 }

@@ -435,6 +435,71 @@ class OfflineMediaEngine(private val context: Context) {
         buildLibraryItem(outFile, pageCountOverride = currentPage)
     }
 
+    suspend fun splitPdf(
+        pdfUri: Uri,
+        parts: List<Pair<IntRange, String>>,
+        autoExport: Boolean,
+        onProgress: (Int, Int) -> Unit
+    ): List<LibraryFileItem> = withContext(Dispatchers.IO) {
+        require(parts.isNotEmpty()) { "Configure at least one output PDF." }
+        pdfBoxReady
+
+        val (displayName, _) = queryDisplayNameAndSize(pdfUri)
+        val sourceStem = sanitizeBaseName(displayName?.substringBeforeLast('.') ?: "", "Document")
+        val results = mutableListOf<LibraryFileItem>()
+
+        context.contentResolver.openInputStream(pdfUri)?.use { input ->
+            val sourceDoc = try {
+                PDDocument.load(input)
+            } catch (_: InvalidPasswordException) {
+                throw IllegalStateException("This PDF is password-protected. Unlock it in Lock / Unlock PDF first.")
+            }
+            try {
+                val totalPages = sourceDoc.numberOfPages
+                require(totalPages >= 2) { "PDF must have at least 2 pages to split." }
+
+                parts.forEachIndexed { index, (range, customName) ->
+                    onProgress(index + 1, parts.size)
+                    require(range.first in 1..totalPages && range.last in 1..totalPages && range.first <= range.last) {
+                        "Invalid page range ${range.first}–${range.last} for PDF $totalPages pages."
+                    }
+
+                    val defaultBase = if (range.first == range.last) {
+                        "${sourceStem}_p${range.first}"
+                    } else {
+                        "${sourceStem}_part${index + 1}_p${range.first}-${range.last}"
+                    }
+                    val cleanBase = sanitizeBaseName(customName, defaultBase)
+                    val outFile = uniqueTargetFile("$cleanBase.pdf")
+
+                    val outDoc = PDDocument()
+                    try {
+                        for (pageNum in range) {
+                            val srcPage = sourceDoc.getPage(pageNum - 1)
+                            outDoc.importPage(srcPage)
+                        }
+                        outDoc.save(outFile)
+                    } finally {
+                        outDoc.close()
+                    }
+
+                    if (autoExport) {
+                        exportPdfToDeviceDocuments(outFile)
+                    }
+                    results += buildLibraryItem(
+                        outFile,
+                        pageCountOverride = range.last - range.first + 1,
+                        isEncryptedOverride = false
+                    )
+                }
+            } finally {
+                sourceDoc.close()
+            }
+        } ?: throw IllegalStateException("Unable to open selected PDF.")
+
+        results
+    }
+
     suspend fun compressPdf(
         pdfUri: Uri,
         outputName: String,

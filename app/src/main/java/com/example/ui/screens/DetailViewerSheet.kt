@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -69,6 +70,7 @@ fun DetailViewerSheet(
     onShare: (LibraryFileItem) -> Unit,
     onSaveAs: (LibraryFileItem) -> Unit,
     onExtractPdfImages: (LibraryFileItem) -> Unit,
+    onSplitPdf: (LibraryFileItem) -> Unit,
     onCompressPdf: (LibraryFileItem) -> Unit,
     onProtectPdf: (LibraryFileItem) -> Unit,
     onConvertImage: (LibraryFileItem) -> Unit,
@@ -162,9 +164,11 @@ fun DetailViewerSheet(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Save Copy",
+                            text = "Save Copy",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -228,11 +232,35 @@ fun DetailViewerSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (item.pageCount >= 2) {
+                            OutlinedButton(
+                                onClick = { onSplitPdf(item) },
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CallSplit,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Split",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                         OutlinedButton(
                             onClick = { onProtectPdf(item) },
                             shape = RoundedCornerShape(50),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -241,9 +269,9 @@ fun DetailViewerSheet(
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Lock with Password",
+                                text = if (item.pageCount >= 2) "Lock" else "Lock with Password",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,

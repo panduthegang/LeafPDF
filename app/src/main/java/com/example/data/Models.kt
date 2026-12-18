@@ -79,6 +79,11 @@ enum class StudioTool(
         subtitle = "Reorder and join multiple PDF documents into one unified file",
         badge = "Combiner"
     ),
+    SPLIT_PDF(
+        title = "Split PDF",
+        subtitle = "Divide a multi-page PDF into separate files by page range or single pages",
+        badge = "Splitter"
+    ),
     COMPRESS_PDF(
         title = "Compress PDF",
         subtitle = "Shrink 50+ MB PDFs down to 1–2 MB offline while preserving readability",
@@ -149,6 +154,44 @@ data class SelectedPdfItem(
     val sizeBytes: Long,
     val isEncrypted: Boolean = false
 )
+
+@Immutable
+data class SplitPdfPart(
+    val id: String,
+    val singlePageOnly: Boolean = false,
+    val fromPageInput: String = "1",
+    val toPageInput: String = "1",
+    val customName: String = ""
+) {
+    fun resolveRange(totalPages: Int): IntRange? {
+        if (totalPages < 1) return null
+        val from = fromPageInput.trim().toIntOrNull() ?: return null
+        if (from !in 1..totalPages) return null
+        if (singlePageOnly) return from..from
+        val to = toPageInput.trim().toIntOrNull() ?: return null
+        if (to !in 1..totalPages || from > to) return null
+        return from..to
+    }
+
+    fun validationError(totalPages: Int): String? {
+        if (totalPages < 2) return "PDF needs at least 2 pages to split."
+        val from = fromPageInput.trim().toIntOrNull()
+            ?: return if (singlePageOnly) "Enter a page number (1–$totalPages)" else "Enter a start page (1–$totalPages)"
+        if (from !in 1..totalPages) {
+            return "Page must be between 1 and $totalPages"
+        }
+        if (singlePageOnly) return null
+        val to = toPageInput.trim().toIntOrNull()
+            ?: return "Enter an end page (1–$totalPages)"
+        if (to !in 1..totalPages) {
+            return "End page must be between 1 and $totalPages"
+        }
+        if (from > to) {
+            return "Start page ($from) cannot be after end page ($to)"
+        }
+        return null
+    }
+}
 
 @Immutable
 data class LibraryFileItem(

@@ -394,6 +394,7 @@ fun ProcessingBanner(progress: ProcessingProgress) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ToolResultCard(
     result: ToolResult,
@@ -446,28 +447,36 @@ fun ToolResultCard(
                     color = ext.mintBadgeBg,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = "${formatFileSize(comp.originalBytes)} → ${formatFileSize(comp.outputBytes)}",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = ext.mintBadgeInk
+                            color = ext.mintBadgeInk,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         Text(
                             text = if (comp.savedPercent > 0) "${comp.savedPercent}% smaller" else "Optimized",
                             style = MaterialTheme.typography.labelLarge,
-                            color = ext.mintBadgeInk
+                            color = ext.mintBadgeInk,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                 }
             }
         }
 
-        val primary = result.createdItems.firstOrNull()
-        if (primary != null) {
+        if (result.createdItems.size == 1) {
+            val primary = result.createdItems.first()
             Spacer(modifier = Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -518,10 +527,70 @@ fun ToolResultCard(
                     )
                 }
             }
-        }
-
-        if (result.createdItems.size > 1) {
+        } else if (result.createdItems.size > 1) {
             Spacer(modifier = Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                result.createdItems.take(8).forEachIndexed { idx, created ->
+                    Surface(
+                        onClick = { onPreview(created) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.testTag("result_item_$idx")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = created.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (created.isPdf) {
+                                        "${created.pageCount} page(s) • ${formatFileSize(created.sizeBytes)}"
+                                    } else {
+                                        "${created.extension} • ${formatFileSize(created.sizeBytes)}"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { onPreview(created) }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Visibility,
+                                    contentDescription = "Preview ${created.name}",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            IconButton(onClick = { onShare(created) }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = "Share ${created.name}",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(onClick = { onSaveAs(created) }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Download,
+                                    contentDescription = "Save ${created.name}",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "All ${result.createdItems.size} created files are saved in your Library tab.",
                 style = MaterialTheme.typography.bodySmall,

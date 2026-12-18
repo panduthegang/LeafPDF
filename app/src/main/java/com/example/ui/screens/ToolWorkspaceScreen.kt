@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -59,9 +61,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AlphaFillColor
 import com.example.data.ImageOutputFormat
@@ -271,6 +276,7 @@ fun ToolWorkspaceScreen(
                         Text(
                             text = when (tool) {
                                 StudioTool.MERGE_PDFS -> "Select 2+ PDFs to Merge"
+                                StudioTool.SPLIT_PDF -> "Select a Multi-Page PDF to Split"
                                 StudioTool.COMPRESS_PDF -> "Select a PDF to Compress"
                                 StudioTool.PROTECT_PDF -> "Select a PDF to Lock or Unlock"
                                 else -> "Select a PDF Document"
@@ -282,6 +288,7 @@ fun ToolWorkspaceScreen(
                         Text(
                             text = when (tool) {
                                 StudioTool.MERGE_PDFS -> "Choose PDFs from device storage or your LeafPDF Library."
+                                StudioTool.SPLIT_PDF -> "Pick any PDF with 2 or more pages from files or your LeafPDF Library."
                                 StudioTool.COMPRESS_PDF -> "Shrink large PDFs offline down to 1–2 MB for forms and sharing."
                                 StudioTool.PROTECT_PDF -> "Encrypt any PDF with a password, or unlock a password-protected PDF."
                                 else -> "Every page will be extracted into crisp offline images."
@@ -385,6 +392,8 @@ fun ToolWorkspaceScreen(
             }
 
             item(key = "primary_execute_button") {
+                val selectedSplitPdf = state.selectedPdfs.firstOrNull()
+                val splitCountNum = state.splitPdfCountInput.toIntOrNull()
                 val canRun = when (tool) {
                     StudioTool.IMAGES_TO_PDF,
                     StudioTool.FORMAT_CONVERTER,
@@ -392,6 +401,12 @@ fun ToolWorkspaceScreen(
                     StudioTool.PDF_TO_IMAGES,
                     StudioTool.COMPRESS_PDF -> state.selectedPdfs.isNotEmpty()
                     StudioTool.MERGE_PDFS -> state.selectedPdfs.size >= 2
+                    StudioTool.SPLIT_PDF -> selectedSplitPdf != null &&
+                        selectedSplitPdf.pageCount >= 2 &&
+                        splitCountNum != null &&
+                        splitCountNum in 2..selectedSplitPdf.pageCount.coerceAtMost(30) &&
+                        state.splitPdfParts.size == splitCountNum &&
+                        state.splitPdfParts.all { it.validationError(selectedSplitPdf.pageCount) == null }
                     StudioTool.PROTECT_PDF -> state.selectedPdfs.isNotEmpty() &&
                         state.pdfPassword.isNotBlank() &&
                         (state.pdfSecurityMode == PdfSecurityMode.UNLOCK ||
@@ -404,6 +419,11 @@ fun ToolWorkspaceScreen(
                     StudioTool.PDF_TO_IMAGES -> "Extract All Pages"
                     StudioTool.COMPRESS_IMAGE -> "Optimize Images"
                     StudioTool.MERGE_PDFS -> "Merge ${state.selectedPdfs.size} PDFs"
+                    StudioTool.SPLIT_PDF -> if (state.splitPdfParts.size >= 2) {
+                        "Split into ${state.splitPdfParts.size} PDFs"
+                    } else {
+                        "Split PDF"
+                    }
                     StudioTool.COMPRESS_PDF -> "Compress PDF (${state.compressPdfPreset.label})"
                     StudioTool.PROTECT_PDF -> if (state.pdfSecurityMode == PdfSecurityMode.LOCK) {
                         "Lock PDF with Password"
@@ -423,6 +443,7 @@ fun ToolWorkspaceScreen(
                             StudioTool.PDF_TO_IMAGES -> viewModel.runExtractPdfToImages()
                             StudioTool.COMPRESS_IMAGE -> viewModel.runCompressImages()
                             StudioTool.MERGE_PDFS -> viewModel.runMergePdfs()
+                            StudioTool.SPLIT_PDF -> viewModel.runSplitPdf()
                             StudioTool.COMPRESS_PDF -> viewModel.runCompressPdf()
                             StudioTool.PROTECT_PDF -> viewModel.runProtectPdf()
                         }
@@ -579,6 +600,13 @@ private fun ToolOptionsCard(
                 )
             }
 
+            StudioTool.SPLIT_PDF -> {
+                SplitPdfOptionsContent(
+                    state = state,
+                    viewModel = viewModel
+                )
+            }
+
             StudioTool.COMPRESS_PDF -> {
                 ChipGroupSection(
                     title = "Compression Target",
@@ -703,6 +731,403 @@ private fun ToolOptionsCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+private fun SplitPdfOptionsContent(
+    state: LeafPdfUiState,
+    viewModel: LeafPdfViewModel
+) {
+    val ext = LeafTheme.colors
+    val pdf = state.selectedPdfs.firstOrNull()
+
+    if (pdf == null) {
+        Text(
+            text = "Pick a PDF with 2+ pages above to set how many PDFs you want and which pages go into each file.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+
+    if (pdf.pageCount < 2) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = ext.coralBadgeBg,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "This PDF only has ${pdf.pageCount} page. Choose a multi-page PDF (2+ pages) to split it into multiple files.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ext.coralBadgeInk,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+            )
+        }
+        return
+    }
+
+    val totalPages = pdf.pageCount
+    val maxParts = totalPages.coerceAtMost(30)
+    val parsedCount = state.splitPdfCountInput.toIntOrNull()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Number of Output PDFs",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Choose 2–$maxParts files, then set pages per PDF",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = ext.mintBadgeBg
+        ) {
+            Text(
+                text = "$totalPages Pages",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = ext.mintBadgeInk,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Row(
+        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            onClick = { viewModel.stepSplitPdfCount(-1) },
+            enabled = (parsedCount ?: state.splitPdfParts.size) > 2,
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("split_count_decrease")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Remove,
+                    contentDescription = "Fewer PDFs",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        val onSurface = MaterialTheme.colorScheme.onSurface
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        val container = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        OutlinedTextField(
+            value = state.splitPdfCountInput,
+            onValueChange = viewModel::updateSplitPdfCountInput,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            placeholder = {
+                Text(
+                    text = "2",
+                    color = muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = onSurface,
+                unfocusedTextColor = onSurface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                focusedContainerColor = container,
+                unfocusedContainerColor = container,
+                cursorColor = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("split_count_input")
+        )
+
+        Surface(
+            onClick = { viewModel.stepSplitPdfCount(1) },
+            enabled = (parsedCount ?: state.splitPdfParts.size) < maxParts,
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("split_count_increase")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "More PDFs",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+
+    if (parsedCount == null || parsedCount < 2) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Enter at least 2 PDFs (up to $maxParts).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        listOf(2, 3, 4).filter { it <= maxParts }.forEach { preset ->
+            PillChip(
+                label = "$preset PDFs",
+                selected = parsedCount == preset,
+                onClick = { viewModel.updateSplitPdfCountInput(preset.toString()) }
+            )
+        }
+        if (totalPages <= 30) {
+            PillChip(
+                label = "1 Page Each ($totalPages)",
+                selected = state.splitPdfParts.size == totalPages &&
+                    state.splitPdfParts.all { it.singlePageOnly },
+                onClick = viewModel::splitAllPagesIndividually
+            )
+        }
+        PillChip(
+            label = "Auto-Fill Evenly",
+            selected = false,
+            onClick = viewModel::autoDistributeSplitParts
+        )
+    }
+
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        state.splitPdfParts.forEachIndexed { idx, part ->
+            val validationError = part.validationError(totalPages)
+            val resolvedRange = part.resolveRange(totalPages)
+            val summaryText = when {
+                validationError != null -> "Check pages"
+                resolvedRange == null -> "Set pages"
+                resolvedRange.first == resolvedRange.last -> "Page ${resolvedRange.first} (1 pg)"
+                else -> "Pages ${resolvedRange.first}–${resolvedRange.last} (${resolvedRange.last - resolvedRange.first + 1} pgs)"
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                border = BorderStroke(
+                    1.dp,
+                    if (validationError != null) MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+                    else MaterialTheme.colorScheme.outline
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("split_part_card_$idx")
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stackPageInputs = maxWidth < 250.dp
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "PDF ${idx + 1}",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (validationError != null) {
+                                    MaterialTheme.colorScheme.errorContainer
+                                } else {
+                                    ext.mintBadgeBg
+                                },
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            ) {
+                                Text(
+                                    text = summaryText,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (validationError != null) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        ext.mintBadgeInk
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PillChip(
+                                label = "Page Range",
+                                selected = !part.singlePageOnly,
+                                onClick = { viewModel.toggleSplitPartSinglePage(part.id, false) }
+                            )
+                            PillChip(
+                                label = "Single Page",
+                                selected = part.singlePageOnly,
+                                onClick = { viewModel.toggleSplitPartSinglePage(part.id, true) }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        if (part.singlePageOnly) {
+                            SplitNumberField(
+                                value = part.fromPageInput,
+                                onValueChange = { viewModel.updateSplitPartFromPage(part.id, it) },
+                                label = "Page Number (1–$totalPages)",
+                                placeholder = "e.g. 1",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("split_part_${idx}_single_page")
+                            )
+                        } else if (stackPageInputs) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SplitNumberField(
+                                    value = part.fromPageInput,
+                                    onValueChange = { viewModel.updateSplitPartFromPage(part.id, it) },
+                                    label = "From Page",
+                                    placeholder = "1",
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("split_part_${idx}_from")
+                                )
+                                SplitNumberField(
+                                    value = part.toPageInput,
+                                    onValueChange = { viewModel.updateSplitPartToPage(part.id, it) },
+                                    label = "To Page",
+                                    placeholder = "$totalPages",
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("split_part_${idx}_to")
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SplitNumberField(
+                                    value = part.fromPageInput,
+                                    onValueChange = { viewModel.updateSplitPartFromPage(part.id, it) },
+                                    label = "From Page",
+                                    placeholder = "1",
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("split_part_${idx}_from")
+                                )
+                                SplitNumberField(
+                                    value = part.toPageInput,
+                                    onValueChange = { viewModel.updateSplitPartToPage(part.id, it) },
+                                    label = "To Page",
+                                    placeholder = "$totalPages",
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("split_part_${idx}_to")
+                                )
+                            }
+                        }
+
+                        if (validationError != null) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = validationError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LeafTextField(
+                            value = part.customName,
+                            onValueChange = { viewModel.updateSplitPartCustomName(part.id, it) },
+                            label = "PDF ${idx + 1} Name (optional)",
+                            placeholder = "Auto: <name>_part${idx + 1}.pdf"
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SplitNumberField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val container = MaterialTheme.colorScheme.surface
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        placeholder = { Text(placeholder, color = muted) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = onSurface,
+            unfocusedTextColor = onSurface,
+            focusedLabelColor = onSurface,
+            unfocusedLabelColor = muted,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            focusedContainerColor = container,
+            unfocusedContainerColor = container,
+            cursorColor = MaterialTheme.colorScheme.primary
+        ),
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun ImageToolQuickSwitcher(
     currentTool: StudioTool,
     onSwitch: (StudioTool) -> Unit
@@ -787,13 +1212,35 @@ private fun QualitySliderSection(
     max: Int = 100,
     onValueChange: (Int) -> Unit
 ) {
+    val ext = LeafTheme.colors
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(text = "$value%", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = ext.mintBadgeBg
+            ) {
+                Text(
+                    text = "$value%",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = ext.mintBadgeInk,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
         }
         Slider(
             value = value.toFloat(),

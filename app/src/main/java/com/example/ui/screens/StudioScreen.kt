@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.FolderOpen
@@ -604,6 +605,7 @@ private fun toolVisuals(tool: StudioTool): Triple<ImageVector, Color, Color> {
         StudioTool.PDF_TO_IMAGES -> Triple(Icons.Filled.Image, ext.amberBadgeBg, ext.amberBadgeInk)
         StudioTool.COMPRESS_IMAGE -> Triple(Icons.Filled.Compress, ext.mintBadgeBg, ext.mintBadgeInk)
         StudioTool.MERGE_PDFS -> Triple(Icons.Filled.MergeType, ext.coralBadgeBg, ext.coralBadgeInk)
+        StudioTool.SPLIT_PDF -> Triple(Icons.Filled.CallSplit, ext.mintBadgeBg, ext.mintBadgeInk)
         StudioTool.COMPRESS_PDF -> Triple(Icons.Filled.Compress, ext.skyBadgeBg, ext.skyBadgeInk)
         StudioTool.PROTECT_PDF -> Triple(Icons.Filled.Lock, ext.amberBadgeBg, ext.amberBadgeInk)
     }
